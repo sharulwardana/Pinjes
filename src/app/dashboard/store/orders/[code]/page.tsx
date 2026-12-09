@@ -93,7 +93,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Kolom Kiri: Informasi Pelanggan & Sewa */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Informasi Pelanggan</h2>
             <dl className="space-y-2 text-sm">
@@ -180,7 +180,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
         </div>
 
         {/* Kolom Kanan: Status & Verifikasi Pembayaran */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Tindakan Pesanan</h2>
 

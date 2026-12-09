@@ -100,7 +100,7 @@ export default async function StorePublicPage({ params }: Props) {
           </div>
 
           <div className="mt-6 grid gap-6 border-t border-line pt-6 lg:grid-cols-[1.2fr_1fr]">
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               {store.description && <p className="text-sm leading-relaxed text-muted md:text-base">{store.description}</p>}
               <dl className="space-y-2.5 text-sm">
                 <div className="flex items-start gap-2 text-muted">
@@ -117,7 +117,7 @@ export default async function StorePublicPage({ params }: Props) {
             </div>
 
             {hasCoords && (
-              <div className="space-y-2.5">
+              <div className="min-w-0 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-ink">Lokasi toko</span>
                   <GoogleMapsLink lat={store.latitude!} lng={store.longitude!} />

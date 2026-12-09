@@ -94,7 +94,7 @@ export default async function Home() {
         <div aria-hidden className="hero-glow pointer-events-none absolute inset-0 -z-10" />
 
         <div className="shell grid items-center gap-12 pb-16 pt-8 md:pt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-8 lg:pb-24 3xl:pt-20">
-          <div>
+          <div className="min-w-0">
             <Reveal immediate>
               <p className="text-eyebrow text-brand">Sewa lokal · Bayar langsung ke toko</p>
             </Reveal>
@@ -120,11 +120,11 @@ export default async function Home() {
               </p>
             </Reveal>
 
-            <Reveal immediate delay={0.28} className="mt-8">
+            <Reveal immediate delay={0.28} className="mt-8 min-w-0">
               <LocationSearchBar cities={cities} />
             </Reveal>
 
-            <Reveal immediate delay={0.4}>
+            <Reveal immediate delay={0.4} className="min-w-0">
               <dl className="mt-8 grid max-w-xl grid-cols-3 gap-2 border-t border-line pt-5 xs:gap-4 xs:pt-6">
                 {stats.map((s) => (
                   <div key={s.label} className="flex flex-col">
@@ -138,7 +138,7 @@ export default async function Home() {
             </Reveal>
           </div>
 
-          <Reveal immediate delay={0.2} y={40}>
+          <Reveal immediate delay={0.2} y={40} className="min-w-0">
             <HeroCollage products={result.items} />
           </Reveal>
         </div>
@@ -235,7 +235,7 @@ export default async function Home() {
         <div className="shell">
           <div className="rounded-3xl bg-ink px-4.5 py-10 text-canvas xs:rounded-4xl xs:px-6 xs:py-14 md:rounded-[3rem] md:px-14 md:py-20">
             <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-              <Reveal>
+              <Reveal className="min-w-0">
                 <p className="text-eyebrow text-signal">Cara menyewa</p>
                 <h2 className="text-title mt-3 xs:mt-4">Tiga langkah, tanpa ribet.</h2>
                 <p className="mt-4 max-w-sm text-sm leading-relaxed text-canvas/70 xs:mt-5 xs:text-base">
@@ -243,7 +243,7 @@ export default async function Home() {
                 </p>
               </Reveal>
 
-              <ol className="divide-y divide-white/10">
+              <ol className="min-w-0 divide-y divide-white/10">
                 {STEPS.map((step, i) => (
                   <li key={step.title}>
                     <Reveal delay={i * 0.08} className="flex gap-3.5 py-6 first:pt-0 last:pb-0 xs:gap-5 xs:py-7 md:gap-8">

@@ -7,9 +7,9 @@ import type { ProductCardData } from "@/components/product-card";
 // Posisi tiga kartu yang saling menumpuk. Rotasi ada di pembungkus luar,
 // animasi melayang di pembungkus dalam, supaya transform keduanya tidak bentrok.
 const SLOTS = [
-  { box: "left-1 xs:left-0 top-[8%] w-[53%] -rotate-6", delay: "0s" },
-  { box: "right-1 xs:right-0 top-0 w-[49%] rotate-5", delay: "1.4s" },
-  { box: "left-[24%] bottom-0 w-[51%] -rotate-2", delay: "2.8s" },
+  { box: "left-2.5 sm:left-1 top-[8%] w-[49%] -rotate-6", delay: "0s" },
+  { box: "right-2.5 sm:right-1 top-0 w-[45%] rotate-5", delay: "1.4s" },
+  { box: "left-[25%] bottom-0 w-[49%] -rotate-2", delay: "2.8s" },
 ];
 
 export function HeroCollage({ products }: { products: ProductCardData[] }) {
@@ -20,7 +20,7 @@ export function HeroCollage({ products }: { products: ProductCardData[] }) {
     <div
       role="group"
       aria-label="Contoh barang yang bisa disewa"
-      className="relative mx-auto h-70 w-full max-w-76 px-1.5 xs:h-88 xs:max-w-sm xs:px-0 ml:h-112 ml:max-w-md lg:h-144 lg:max-w-xl"
+      className="relative mx-auto h-70 w-full max-w-74 px-1.5 xs:h-88 xs:max-w-sm xs:px-0 ml:h-104 ml:max-w-md lg:h-144 lg:max-w-xl"
     >
       {items.map((p, i) => {
         const slot = SLOTS[i];

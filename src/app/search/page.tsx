@@ -178,7 +178,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
       <div className="grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10 2xl:grid-cols-[20rem_minmax(0,1fr)] 2xl:gap-14">
         {/* Filter: laci di HP/tablet, sidebar menempel di laptop */}
-        <aside className="lg:sticky lg:top-28 lg:self-start">
+        <aside className="min-w-0 lg:sticky lg:top-28 lg:self-start">
           <FilterDrawer activeCount={activeFilters.filter((f) => f.key !== "category").length}>
             <form key={formResetKey} action="/search" method="get" className="space-y-6">
               {activeCategory && <input type="hidden" name="category" value={activeCategory.slug} />}

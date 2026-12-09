@@ -122,7 +122,7 @@ export function SearchResultsView({ items, baseParams }: SearchResultsViewProps)
       >
         <div
           className={cn(
-            "grid grid-cols-1 gap-3.5 xs:grid-cols-2 xs:gap-4 md:grid-cols-3 md:gap-5",
+            "grid min-w-0 grid-cols-1 gap-3.5 xs:grid-cols-2 xs:gap-4 md:grid-cols-3 md:gap-5",
             hasMap && showDesktopMap ? "lg:grid-cols-2 2xl:grid-cols-3" : "lg:grid-cols-4",
             hasMap && mobileMode === "map" && "hidden lg:grid",
           )}
@@ -140,7 +140,7 @@ export function SearchResultsView({ items, baseParams }: SearchResultsViewProps)
         {hasMap && (
           <div
             className={cn(
-              "h-[62dvh] overflow-hidden rounded-4xl border border-line bg-surface shadow-xs lg:sticky lg:top-28 lg:h-[calc(100dvh-8.5rem)]",
+              "h-[62dvh] min-w-0 overflow-hidden rounded-4xl border border-line bg-surface shadow-xs lg:sticky lg:top-28 lg:h-[calc(100dvh-8.5rem)]",
               mobileMode === "map" ? "block" : "hidden",
               showDesktopMap ? "lg:block" : "lg:hidden",
             )}

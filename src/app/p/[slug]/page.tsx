@@ -185,7 +185,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12 2xl:gap-16">
           {/* Kiri: foto, deskripsi, toko, peta, ulasan */}
-          <div className="space-y-6 lg:col-span-7 2xl:col-span-8">
+          <div className="min-w-0 space-y-6 lg:col-span-7 2xl:col-span-8">
             <Reveal immediate delay={0.08}>
               <ProductGallery photos={product.photos} alt={product.name} />
             </Reveal>
@@ -357,7 +357,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
           </div>
 
           {/* Kanan: pemesanan (menempel di layar lebar) */}
-          <div className="space-y-5 lg:col-span-5 2xl:col-span-4">
+          <div className="min-w-0 space-y-5 lg:col-span-5 2xl:col-span-4">
             <div className="space-y-5 lg:sticky lg:top-28">
               {isPreview ? (
                 <p className="rounded-[1.75rem] bg-surface p-6 text-sm text-muted ring-1 ring-line">

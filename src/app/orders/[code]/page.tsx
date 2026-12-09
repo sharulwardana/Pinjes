@@ -89,7 +89,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10 2xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:gap-14">
         {/* Kiri: tindakan, barang, jadwal */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {status === "PAYMENT_REJECTED" && (
             <div className="flex gap-3 rounded-3xl bg-red-50 p-5 text-sm text-red-900 ring-1 ring-red-200">
               <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden />
@@ -283,7 +283,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
         </div>
 
         {/* Kanan: rincian dan perjalanan pesanan (menempel di layar lebar) */}
-        <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-28 lg:self-start">
           <section className={card}>
             <h2 className="font-display text-xl font-bold tracking-tight text-ink">Rincian pembayaran</h2>
             <dl className="mt-4 space-y-3 text-sm">
