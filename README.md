@@ -1,114 +1,130 @@
-# PinjeS
+# PinjeS — Platform Sewa Barang Lokal Terpercaya
 
-> **Pinjam apa pun, sebentar saja.**  
-> Platform sewa barang dari toko rental lokal di sekitarmu dengan pembayaran langsung ke toko.
-
-PinjeS menghubungkan penyewa yang membutuhkan barang untuk sementara waktu (kamera, tenda camping, konsol game, proyektor, drone, hingga perlengkapan acara) dengan toko-toko rental fisik di sekitar mereka. Tanpa perantara dompet digital pihak ketiga yang rumit, penyewa membayar sewa langsung ke toko (melalui QRIS atau Transfer Bank), lalu mengambil barang di lokasi toko.
+> **"Pinjam apa pun, sebentar saja."**  
+> Solusi ekonomi berbagi (*sharing economy*) yang menghubungkan masyarakat yang membutuhkan barang sementara dengan pemilik usaha rental lokal di sekitar mereka.
 
 ---
 
-## 🌟 Fitur Utama
+## 1. Ringkasan Eksekutif
 
-### 1. Untuk Penyewa (Customer)
-* **Jelajahi & Cari Barang:** Pencarian cerdas berdasarkan kata kunci, kategori, rentang harga, dan ketersediaan tanggal sewa.
-* **Kalender Ketersediaan Real-Time:** Kalender interaktif dinamis yang langsung memblokir tanggal-tanggal yang sudah disewa agar tidak terjadi pemesanan ganda (*anti double-booking*).
-* **Transparansi Biaya:** Perhitungan biaya sewa harian dan uang jaminan (*security deposit*) yang jelas sejak awal.
-* **Pembayaran Langsung:** Pembayaran melalui QRIS atau transfer bank resmi toko dengan alur unggah bukti bayar yang praktis.
-* **Timeline Status Pesanan:** Pelacakan status pesanan secara visual dari tahap verifikasi bayar, siap ambil di toko, masa sewa, hingga barang kembali.
-* **Ulasan & Rating:** Memberikan ulasan dan penilaian bintang setelah barang dikembalikan.
+Banyak kebutuhan hidup sehari-hari, hobi, maupun kegiatan kampus dan acara hanya membutuhkan barang tertentu dalam hitungan hari—mulai dari kamera, drone, tenda camping, proyektor, konsol game, hingga kendaraan. Membeli barang baru untuk pemakaian sesekali terasa mahal dan sering berakhir menumpuk tidak terpakai. Di sisi lain, pemilik usaha rental lokal sebenarnya memiliki stok yang siap disewakan, tetapi sering terkendala promosi terbatas, pencatatan jadwal yang masih manual, serta risiko jadwal bentrok antarpenyewa.
 
-### 2. Untuk Pemilik Toko (Store Owner)
-* **Pendaftaran & Profil Toko:** Registrasi toko rental, pengaturan jam operasional, alamat fisik, titik koordinat peta, rekening bank, serta upload QRIS toko.
-* **Manajemen Barang:** Tambah, edit, dan atur ketersediaan barang rental lengkap dengan galeri foto, ketentuan sewa, dan batas minimal/maksimal hari sewa.
-* **Blokir Jadwal:** Kemampuan memblokir tanggal tertentu untuk perawatan barang (*maintenance*) secara manual.
-* **Konfirmasi Pesanan:** Verifikasi bukti transfer pembayaran pelanggan dan pembaruan status serah terima barang.
-* **Saldo Deposit Toko:** Sistem saldo deposit untuk pemotongan biaya layanan platform per transaksi sewa yang berhasil.
-
-### 3. Untuk Administrator Platform
-* **Verifikasi Toko:** Tinjau dan setujui/tolak permohonan pendaftaran toko rental baru.
-* **Validasi Top-Up Saldo:** Verifikasi bukti transfer top-up saldo deposit dari pemilik toko.
-* **Monitoring:** Pantau statistik transaksi, pengguna, dan toko aktif di seluruh sistem.
+**PinjeS** hadir sebagai jembatan digital bagi penyewa dan mitra toko rental fisik di tingkat lokal (*hyperlocal*). Penyewa dapat menemukan barang sesuai kota dan tanggal kebutuhan, melihat rincian biaya secara transparan sejak awal, membayar **langsung ke rekening atau QRIS milik toko**, lalu mengambil unit secara langsung di lokasi toko.
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## 2. Latar Belakang Masalah & Peluang Pasar
 
-Proyek ini dibangun di atas fondasi teknologi web paling mutakhir (*bleeding-edge*):
+### Masalah yang Dihadapi Konsumen (Penyewa)
+- **Biaya beli tidak sebanding dengan frekuensi pakai:** Harga kamera, drone, perlengkapan gunung, atau konsol hiburan cukup tinggi jika hanya dipakai saat liburan, proyek tugas, atau akhir pekan.
+- **Sulit menemukan rental terdekat yang jelas ketersediaannya:** Pencarian di media sosial atau chat sering memakan waktu karena harus menanyakan stok, harga, dan syarat jaminan satu per satu.
+- **Kekhawatiran keamanan transaksi:** Penyewa membutuhkan kejelasan identitas toko, alamat fisik, ulasan penyewa sebelumnya, dan rincian uang jaminan (*security deposit*).
 
-* **Framework:** [Next.js 16](https://nextjs.org/) (App Router, Turbopack, Server Actions)
-* **UI Library:** [React 19](https://react.dev/)
-* **Styling & Design System:** [Tailwind CSS v4](https://tailwindcss.com/) dengan palet warna **OKLCH**, tipografi fluid `clamp()`, dan CSS scroll-driven animations
-* **Tipografi:** [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) (Display Headings) + [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) (Body Text)
-* **Animasi Fisik & Mikro-interaksi:** [Motion 14](https://motion.dev/) (Framer Motion core)
-* **Database & ORM:** [Prisma 7](https://www.prisma.io/) (SQLite untuk local development, siap dialihkan ke PostgreSQL untuk produksi)
-* **Validasi & State:** [Zod 4](https://zod.dev/), [React Hook Form](https://react-hook-form.com/), dan [TanStack React Query v5](https://tanstack.com/query)
-* **Testing:** [Vitest 5](https://vitest.dev/) dengan 102 automated integration/unit tests
-* **Komponen & Ikon:** [Radix UI](https://www.radix-ui.com/), [Lucide React](https://lucide.dev/), dan [Sonner](https://sonner.emilkowal.ski/)
+### Masalah yang Dihadapi Mitra Usaha (Pemilik Rental)
+- **Okupansi stok belum merata:** Banyak unit menganggur di hari biasa karena jangkauan pasar hanya dari mulut ke mulut.
+- **Risiko *double booking*:** Pengaturan jadwal lewat chat manual rawan membuat dua pelanggan memesan barang yang sama di tanggal yang bentrok.
+- **Beban biaya komisi yang terasa berat di awal:** Banyak toko ragu bergabung ke platform baru jika dibebani biaya langganan bulanan sebelum ada transaksi nyata.
 
 ---
 
-## 🚀 Memulai (Local Development)
+## 3. Solusi & Proposisi Nilai (*Value Proposition*)
 
-### 1. Prasyarat
-Pastikan komputer Anda sudah terpasang:
-* **Node.js** v20 atau lebih baru
-* **npm** v10 atau lebih baru
-* **Git**
-
-### 2. Instalasi Dependensi
-Clone repository dan pasang paket yang dibutuhkan:
-```bash
-git clone https://github.com/sharulwardana/Pinjes.git
-cd Pinjes
-npm install
-```
-
-### 3. Konfigurasi Environment Variable
-Salin file konfigurasi contoh:
-```bash
-cp .env.example .env
-```
-Sesuaikan variabel di dalam `.env` bila diperlukan (secara default sudah siap digunakan untuk SQLite lokal).
-
-### 4. Setup Database
-Sinkronkan skema database Prisma dan buat file database lokal:
-```bash
-npx prisma db push
-```
-
-### 5. Jalankan Server Development
-```bash
-npm run dev
-```
-Buka browser dan akses [http://localhost:3000](http://localhost:3000).
+1. **Hemat & Praktis (*Access over Ownership*):** Pengguna cukup membayar biaya sewa sesuai jumlah hari pemakaian tanpa harus membeli barang baru.
+2. **Transparansi Harga & Ketersediaan Jadwal:** Kalender ketersediaan per tanggal langsung terlihat, lengkap dengan tarif harian dan besaran uang jaminan (*security deposit*) sebelum memesan.
+3. **Pembayaran Langsung ke Mitra Toko:** Dana sewa disalurkan langsung melalui transfer bank atau QRIS resmi milik toko, sehingga arus kas mitra tetap cepat tanpa tertahan lama di pihak ketiga.
+4. **Mitra Toko Terverifikasi & Berbasis Lokasi:** Setiap toko melewati proses peninjauan pengelola sebelum aktif, menampilkan alamat, peta lokasi, jam operasional, kontak WhatsApp, serta ulasan penyewa asli.
+5. **Dampak Keberlanjutan (*Sustainable Consumption*):** Memaksimalkan pemakaian ulang barang berkualitas dan mendorong perputaran ekonomi UMKM penyewaan lokal.
 
 ---
 
-## 🧪 Pengujian & Kualitas Kode
+## 4. Target Pasar & Segmen Pelanggan
 
-Menjalankan seluruh 102 automated tests dengan Vitest:
-```bash
-npm test
-```
-
-Menjalankan pemeriksaan tipe data TypeScript:
-```bash
-npm run typecheck
-```
-
-Menjalankan linter ESLint:
-```bash
-npm run lint
-```
+| Segmen | Profil Utama | Kebutuhan Utama |
+| :--- | :--- | :--- |
+| **Penyewa Individu** | Mahasiswa, kreator konten, pelancong, pekerja kreatif, dan keluarga muda usia 18–35 tahun di kawasan perkotaan/kampus | Sewa kamera, perlengkapan camping, proyektor, konsol hiburan, atau kendaraan dengan cepat dan tarif jelas |
+| **Komunitas & Acara** | Panitia acara kampus, organisasi mahasiswa, komunitas fotografi, dan penyelenggara kegiatan kecil | Peralatan dokumentasi, sistem suara (*sound system*), proyektor, dan perlengkapan kegiatan jangka pendek |
+| **Mitra Toko Rental (UMKM)** | Pemilik usaha rental kamera, alat outdoor, elektronik, kendaraan, dan busana acara | Tambahan pelanggan baru di sekitar kota, pengelolaan katalog rapi, serta kalender jadwal anti bentrok |
 
 ---
 
-## 🔒 Kebijakan Integritas Keuangan & Data
-1. **Integer Money:** Semua perhitungan finansial dan harga sewa disimpan dalam integer Rupiah murni (`Int`) untuk mencegah potensi *floating-point math error*.
-2. **UTC Normalized Time:** Jadwal kalender sewa dinormalisasi ke UTC 00:00 dengan zona waktu bisnis `Asia/Jakarta`.
-3. **Session Cookies:** Menggunakan HTTP-only cookie dengan enkripsi token yang aman.
+## 5. Kategori Layanan Utama
+
+- **Kamera & Dokumentasi:** Kamera mirrorless/DSLR, action cam, lensa, dan aksesoris foto/video.
+- **Camping & Outdoor:** Tenda, tas gunung (*carrier*), dan perlengkapan kegiatan alam.
+- **Elektronik & Hiburan:** Drone, proyektor presentasi/acara, dan konsol game.
+- **Kendaraan:** Motor harian dan sepeda lipat untuk mobilitas lokal.
+- **Fashion & Perlengkapan Acara:** Pakaian acara, perlengkapan panggung kecil, hingga *portable sound system*.
 
 ---
 
-## 📄 Lisensi
-Hak Cipta © 2026 **PinjeS**. Dikembangkan untuk ekosistem rental lokal Indonesia.
+## 6. Model Bisnis & Skema Pendapatan (*Revenue Model*)
+
+PinjeS menerapkan model **biaya layanan prabayar berbasis saldo mitra (*Prepaid Store Deposit Fee*)** agar adil bagi pelaku UMKM:
+
+1. **Gratis Pendaftaran & Tanpa Biaya Langganan Bulanan:** Mitra toko bebas mendaftarkan toko dan menampilkan katalog produk tanpa biaya sewa lapak bulanan.
+2. **Sistem Saldo Deposit Mitra:** Mitra melakukan pengisian saldo deposit awal terlebih dahulu (minimal top-up Rp50.000 sebagai modal layanan) dan diverifikasi oleh pengelola platform.
+3. **Potongan Biaya Layanan per Transaksi Berhasil:** Setiap kali pesanan dibayar dan dikonfirmasi oleh toko, saldo deposit toko otomatis terpotong biaya layanan tetap sebesar **Rp5.000 per transaksi**.
+4. **Tanpa Biaya Tambahan bagi Penyewa:** Penyewa hanya membayar biaya sewa barang dan uang jaminan sesuai tarif resmi toko, sehingga harga sewa tetap kompetitif.
+
+> *Catatan fleksibilitas bisnis:* Besaran biaya layanan, minimal top-up saldo, dan batas waktu pembayaran pesanan dapat disesuaikan sewaktu-waktu oleh pengelola sesuai strategi pertumbuhan pasar.
+
+---
+
+## 7. Alur Operasional Layanan
+
+### Alur Pelanggan (Penyewa)
+1. **Cari & Bandingkan:** Pilih kota, kategori, rentang tanggal sewa, atau toko di sekitar lokasi.
+2. **Pesan & Bayar Langsung:** Ajukan sewa pada tanggal yang tersedia, bayar langsung ke rekening bank atau QRIS toko dalam batas waktu pembayaran, lalu unggah bukti bayar.
+3. **Ambil & Gunakan:** Setelah toko mengonfirmasi pembayaran, ambil unit di lokasi toko sesuai jadwal operasional.
+4. **Kembalikan & Beri Ulasan:** Kembalikan barang tepat waktu, uang jaminan diselesaikan oleh toko sesuai kondisi barang, lalu tinggalkan ulasan untuk membantu penyewa berikutnya.
+
+### Alur Mitra Toko & Pengelola Platform
+1. **Pendaftaran & Verifikasi Toko:** Pemilik usaha melengkapi profil, lokasi, rekening/QRIS, dan dokumen usaha untuk ditinjau tim pengelola.
+2. **Pengelolaan Stok & Jadwal:** Toko mengatur harga, jumlah unit, batas minimum/maksimum hari sewa, serta memblokir tanggal khusus apabila barang sedang perawatan (*maintenance*).
+3. **Verifikasi Transaksi & Layanan:** Pengelola platform memantau pengajuan toko baru, memvalidasi top-up saldo deposit mitra, meninjau ulasan, dan menjaga kualitas pengalaman pelanggan.
+
+---
+
+## 8. Business Model Canvas (BMC)
+
+| Komponen | Uraian Bisnis PinjeS |
+| :--- | :--- |
+| **Customer Segments** | Penyewa individu (mahasiswa, kreator konten, pelancong, panitia acara) & UMKM pemilik toko rental lokal |
+| **Value Propositions** | Sewa barang harian lebih hemat daripada beli; kalender jadwal transparan anti bentrok; pembayaran langsung ke toko; toko terverifikasi dengan ulasan asli |
+| **Channels** | Platform web PinjeS (mobile & desktop), media sosial kampus/komunitas hobi, WhatsApp mitra toko, dan pencarian lokal per kota |
+| **Customer Relationships** | Peringkat & ulasan terverifikasi pascasewa, notifikasi status pesanan secara bertahap, serta dukungan langsung ke toko melalui WhatsApp |
+| **Revenue Streams** | Biaya layanan tetap **Rp5.000** per transaksi terkonfirmasi yang dipotong dari saldo deposit mitra toko (berpotensi dikembangkan ke fitur promosi toko unggulan) |
+| **Key Activities** | Akuisisi & kurasi mitra toko rental lokal, verifikasi dokumen mitra & top-up saldo, promosi kepada penyewa, serta pengelolaan operasional layanan |
+| **Key Resources** | Jaringan mitra toko rental fisik di tiap kota, katalog barang terstruktur, tim kurasi/operasional, serta sistem manajemen jadwal & pesanan |
+| **Key Partners** | UMKM toko rental lokal (kamera, outdoor, elektronik, kendaraan), komunitas fotografi/pendaki/mahasiswa, dan penyedia layanan pembayaran QRIS/bank milik mitra |
+| **Cost Structure** | Biaya pemasaran & akuisisi pengguna/mitra awal, operasional tim verifikasi & layanan pelanggan, serta biaya pemeliharaan operasional platform |
+
+---
+
+## 9. Strategi Pemasaran & Rencana Pengembangan Bisnis
+
+### Tahap Awal (*Go-to-Market*)
+- **Fokus Wilayah Kampus & Komunitas:** Mengawali akuisisi mitra di kota dengan konsentrasi mahasiswa dan komunitas kreatif tinggi (kamera, alat camping, proyektor, konsol).
+- **Pendekatan *Low-Risk* untuk Mitra:** Mengajak pemilik rental lokal bergabung tanpa biaya bulanan; saldo hanya terpotong saat pesanan benar-benar terjadi.
+- **Konten Edukasi "Sewa vs Beli":** Kampanye media sosial yang menunjukkan penghematan nyata menyewa barang musiman dibanding membeli baru.
+
+### Tahap Pengembangan Lanjutan
+- **Perluasan Kategori & Kota Mitra:** Menambah kategori kebutuhan acara keluarga, peralatan kerja kreatif, dan menjangkau kota-kota penyangga.
+- **Paket Promosi Mitra (*Featured Listing*):** Sumber pendapatan tambahan bagi toko yang ingin menonjolkan produknya di pencarian utama.
+- **Program Loyalitas Penyewa & Asuransi Kerusakan Ringan:** Meningkatkan rasa aman bagi pemilik barang bernilai tinggi sekaligus menjaga retensi pelanggan.
+
+---
+
+## 10. Tim Pengembang Bisnis (Mata Kuliah Technopreneurship)
+
+> *Silakan lengkapi data kelompok Anda pada tabel di bawah ini sebelum pengumpulan atau presentasi:*
+
+| No | Nama Lengkap | NIM | Peran dalam Bisnis |
+| :---: | :--- | :--- | :--- |
+| 1 | `[Muhammad Daffa Dhiya Ulhaq]` | `[A11.2025.16515]` | Chief Executive & Finance / Strategi Bisnis, Kemitraan, & Keuangan |
+| 2 | `[Mohammad Adam Mahfud]` | `[A11.2025.16614]` | Chief Operating & Product / Kurasi Mitra, Operasional, & Layanan Pelanggan |
+| 3 | `[Mohammad Aldi Pratama]` | `[A11.2025.16512]` | Chief Marketing / Pemasaran Digital, Konten, & Akuisisi Komunitas |
+
+- **Mata Kuliah:** Technopreneurship  
+- **Institusi / Program Studi:** `Teknik Informatika Universitas Dian Nuswantoro`  
+- **Tahun:** 2026

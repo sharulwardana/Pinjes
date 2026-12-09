@@ -7,8 +7,8 @@ const rejectDepositSchema = z.object({
     reason: z.string().trim().min(3, "Tulis alasan penolakan.").max(300),
 });
 
-export const POST = route({ auth: true, roles: ["ADMIN"] }, async ({ req, user }) => {
+export const POST = route({ auth: true, roles: ["ADMIN"] }, async ({ req, user, meta }) => {
     const { depositId, reason } = await readJson(req, rejectDepositSchema);
-    await rejectDeposit(user!.id, depositId, reason);
+    await rejectDeposit(user.id, depositId, reason, meta);
     return ok({}, "Deposit ditolak.");
 });

@@ -3,6 +3,7 @@ import { mkdir, unlink, writeFile, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../env";
 import { logger } from "../logger";
+import { readS3ConfigFromEnv, s3PutObject, signS3Request, type S3Config } from "./s3-sign";
 
 export interface StorageFile {
   buf: Buffer;
@@ -18,9 +19,6 @@ export interface StorageProvider {
   getPublicUrl(relativePath: string): string;
 }
 
-/**
- * Driver penyimpanan disk lokal (default untuk pengembangan).
- */
 class LocalDiskStorageProvider implements StorageProvider {
   name = "local";
 
@@ -55,108 +53,80 @@ class LocalDiskStorageProvider implements StorageProvider {
 }
 
 /**
- * Driver penyimpanan Cloud S3 / Cloudflare R2 / Supabase Storage.
- * Aktif jika STORAGE_DRIVER=s3 dan kredensial S3 lengkap di .env.
+ * S3-compatible storage driver for AWS S3, Supabase Storage S3, Cloudflare R2, etc.
+ * Production fails loudly when S3/R2 is selected but configuration is incomplete.
  */
 class S3StorageProvider implements StorageProvider {
   name = "s3";
-  private bucket: string;
-  private endpoint: string;
-  private publicUrl: string;
 
-  constructor() {
-    this.bucket = process.env.S3_BUCKET ?? "";
-    this.endpoint = (process.env.S3_ENDPOINT ?? "").replace(/\/+$/, "");
-    this.publicUrl = (process.env.S3_PUBLIC_URL ?? "").replace(/\/+$/, "");
-  }
+  constructor(private readonly config: S3Config) {}
 
   async save(relativePath: string, buf: Uint8Array, mimeType: string): Promise<void> {
-    if (!this.bucket || !this.endpoint) {
-      logger.warn("S3_BUCKET / S3_ENDPOINT belum diatur. Menyimpan ke disk lokal fallback.");
-      return new LocalDiskStorageProvider().save(relativePath, buf);
-    }
-
-    try {
-      const targetUrl = `${this.endpoint}/${this.bucket}/${relativePath}`;
-      const res = await fetch(targetUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": mimeType,
-          ...(process.env.S3_ACCESS_KEY_ID
-            ? { "x-amz-access-key": process.env.S3_ACCESS_KEY_ID }
-            : {}),
-        },
-        body: Buffer.from(buf),
-      });
-
-      if (!res.ok) {
-        throw new Error(`S3 PUT gagal dengan status ${res.status}`);
-      }
-    } catch (err) {
-      logger.error("Gagal mengunggah file ke S3/R2:", { error: String(err) });
-      // Fallback lokal agar unggahan tidak gagal total
-      await new LocalDiskStorageProvider().save(relativePath, buf);
-    }
+    await s3PutObject(this.config, relativePath, buf, mimeType);
   }
 
   async read(relativePath: string, mimeType: string): Promise<StorageFile | null> {
-    if (!this.bucket || !this.endpoint) {
-      return new LocalDiskStorageProvider().read(relativePath, mimeType);
-    }
-
+    const request = signS3Request({ config: this.config, method: "GET", relativePath, mimeType });
     try {
-      const targetUrl = `${this.endpoint}/${this.bucket}/${relativePath}`;
-      const res = await fetch(targetUrl);
-      if (!res.ok) return new LocalDiskStorageProvider().read(relativePath, mimeType);
+      const res = await fetch(request.url, {
+        method: "GET",
+        headers: request.headers,
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`S3 GET gagal (${res.status})`);
 
       const arrayBuf = await res.arrayBuffer();
       const lastModified = res.headers.get("last-modified");
-
       return {
         buf: Buffer.from(arrayBuf),
         mimeType,
         mtime: lastModified ? new Date(lastModified) : new Date(),
       };
-    } catch {
-      return new LocalDiskStorageProvider().read(relativePath, mimeType);
+    } catch (error) {
+      logger.error("Gagal membaca file dari S3/R2", { error: String(error), path: relativePath });
+      throw error;
     }
   }
 
   async delete(relativePath: string): Promise<void> {
-    if (!this.bucket || !this.endpoint) {
-      return new LocalDiskStorageProvider().delete(relativePath);
-    }
-
-    try {
-      const targetUrl = `${this.endpoint}/${this.bucket}/${relativePath}`;
-      await fetch(targetUrl, { method: "DELETE" });
-    } catch {
-      await new LocalDiskStorageProvider().delete(relativePath);
+    const request = signS3Request({
+      config: this.config,
+      method: "DELETE",
+      relativePath,
+      mimeType: "application/octet-stream",
+    });
+    const res = await fetch(request.url, {
+      method: "DELETE",
+      headers: request.headers,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`S3 DELETE gagal (${res.status})`);
     }
   }
 
   getPublicUrl(relativePath: string): string {
-    if (this.publicUrl) {
-      return `${this.publicUrl}/${relativePath}`;
-    }
-    return `/api/files/${relativePath}`;
+    return this.config.publicUrl ? `${this.config.publicUrl}/${relativePath}` : `/api/files/${relativePath}`;
   }
 }
 
-/**
- * Singleton storage provider factory.
- */
 let cachedProvider: StorageProvider | null = null;
 
 export function getStorage(): StorageProvider {
   if (cachedProvider) return cachedProvider;
 
-  const driver = (process.env.STORAGE_DRIVER ?? "local").toLowerCase();
-  if (driver === "s3" || driver === "r2") {
-    cachedProvider = new S3StorageProvider();
-  } else {
-    cachedProvider = new LocalDiskStorageProvider();
+  const s3Config = readS3ConfigFromEnv();
+  if (s3Config) {
+    cachedProvider = new S3StorageProvider(s3Config);
+    return cachedProvider;
   }
 
+  const driver = (process.env.STORAGE_DRIVER ?? "local").toLowerCase();
+  if (driver !== "local") {
+    throw new Error(`STORAGE_DRIVER tidak dikenal: ${driver}`);
+  }
+
+  cachedProvider = new LocalDiskStorageProvider();
   return cachedProvider;
 }

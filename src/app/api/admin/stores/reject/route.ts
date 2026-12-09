@@ -7,8 +7,8 @@ const schema = z.object({
     reason: z.string().trim().min(3, "Tulis alasan penolakan.").max(300),
 });
 
-export const POST = route({ auth: true, roles: ["ADMIN"] }, async ({ req, user }) => {
+export const POST = route({ auth: true, roles: ["ADMIN"] }, async ({ req, user, meta }) => {
     const { storeId, reason } = await readJson(req, schema);
-    await rejectStore(user.id, storeId, reason);
+    await rejectStore(user.id, storeId, reason, meta);
     return ok({}, "Toko ditolak.");
 });

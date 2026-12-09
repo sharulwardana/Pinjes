@@ -111,6 +111,7 @@ export function toErrorResponse(error: unknown) {
   if (error instanceof ZodError) return fail("Periksa kembali data yang kamu isi.", 422, zodToErrors(error));
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2002") return fail("Data yang sama sudah ada.", 409);
+    if (error.code === "P2003") return fail("Data referensi tidak ditemukan.", 404);
     if (error.code === "P2025") return fail("Data tidak ditemukan.", 404);
   }
   logger.error("unhandled api error", { error });
@@ -127,7 +128,7 @@ export function route<P = Record<string, string>>(
   options: Options,
   handler: (ctx: ApiContext<P>) => Promise<Response>,
 ): (req: NextRequest, ctx: RouteCtx) => Promise<Response>;
-export function route<P>(options: Options, handler: any) {
+export function route<P>(options: Options, handler: (ctx: any) => Promise<Response>) {
   return async (req: NextRequest, ctx: RouteCtx) => {
     try {
       const mutating = MUTATING.has(req.method);
@@ -144,7 +145,7 @@ export function route<P>(options: Options, handler: any) {
         }
         const rule = options.rateLimit ?? RATE_LIMITS.mutation;
         const who = user?.id ?? meta.ip ?? "anon";
-        hit(`${options.rateLimit?.key ?? "mut"}:${who}`, rule);
+        hit(`${rule.key ?? "mut"}:${who}`, rule);
       }
 
       const params = ((await ctx?.params) ?? {}) as P;

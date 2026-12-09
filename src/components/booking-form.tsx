@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import { useCreateBooking } from "@/features/booking/hooks";
@@ -18,14 +18,18 @@ interface BookingFormProps {
   productId: string;
   pricePerDay: number;
   securityDeposit: number;
+  stock?: number;
   minRentalDays?: number;
   maxRentalDays?: number;
+  canAcceptOrders?: boolean;
+  unavailableReason?: string;
 }
 
 type DayStatus = "available" | "booked" | "blocked" | "past";
 interface CalendarDay {
   date: string;
   status: DayStatus;
+  remaining: number;
 }
 
 const LOOKAHEAD_DAYS = 180;
@@ -42,8 +46,11 @@ export function BookingForm({
   productId,
   pricePerDay,
   securityDeposit,
+  stock = 1,
   minRentalDays = 1,
   maxRentalDays = 30,
+  canAcceptOrders = true,
+  unavailableReason,
 }: BookingFormProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -74,17 +81,34 @@ export function BookingForm({
     staleTime: 60_000,
   });
 
-  const status = useMemo(() => {
-    if (!calendarDays) return {};
-    return Object.fromEntries(calendarDays.map((d) => [d.date, d.status]));
+  const dayMap = useMemo(() => {
+    const map = new Map<string, CalendarDay>();
+    if (calendarDays) {
+      for (const d of calendarDays) map.set(d.date, d);
+    }
+    return map;
   }, [calendarDays]);
 
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [quantity, setQuantity] = useState(1);
   const [customerNote, setCustomerNote] = useState("");
 
+  const maxAvailableQty = useMemo(() => {
+    if (!start) return stock;
+    const keys = end ? eachDateKey(start, end) : [start];
+    let minRem = stock;
+    for (const k of keys) {
+      const rem = dayMap.get(k)?.remaining ?? 0;
+      if (rem < minRem) minRem = rem;
+    }
+    return Math.max(1, minRem);
+  }, [start, end, stock, dayMap]);
+
+  const effectiveQty = Math.min(quantity, maxAvailableQty);
+
   const pick = (key: string) => {
-    if (status[key] !== "available") return;
+    if (dayMap.get(key)?.status !== "available") return;
 
     if (!start || end) {
       setStart(key);
@@ -97,7 +121,7 @@ export function BookingForm({
     }
 
     const range = eachDateKey(start, key);
-    if (range.some((d) => status[d] !== "available")) {
+    if (range.some((d) => dayMap.get(d)?.status !== "available")) {
       toast.error("Ada tanggal di rentang itu yang sudah penuh. Pilih rentang lain.");
       setStart(key);
       setEnd("");
@@ -114,7 +138,22 @@ export function BookingForm({
     setEnd(key);
   };
 
+  const applyPreset = (presetDays: number) => {
+    if (!calendarDays || presetDays < minRentalDays || presetDays > maxRentalDays) return;
+    const anchor = start || calendarDays.find((d) => d.status === "available")?.date;
+    if (!anchor) return;
+    const targetEnd = addDays(anchor, presetDays - 1);
+    const range = eachDateKey(anchor, targetEnd);
+    if (range.some((d) => dayMap.get(d)?.status !== "available")) {
+      toast.error(`Rentang ${presetDays} hari dari ${shortDate(anchor)} tidak tersedia penuh.`);
+      return;
+    }
+    setStart(anchor);
+    setEnd(targetEnd);
+  };
+
   const submit = () => {
+    if (!canAcceptOrders) return;
     if (!user) {
       toast.error("Silakan masuk terlebih dahulu.");
       const currentPath = typeof window !== "undefined" ? window.location.pathname : "";
@@ -129,13 +168,15 @@ export function BookingForm({
       productId,
       startDate: start,
       endDate: end,
+      quantity: effectiveQty,
       customerNote: customerNote.trim() || undefined,
     });
   };
 
   const days = start && end ? eachDateKey(start, end).length : 0;
-  const lineTotal = days * pricePerDay;
-  const total = days > 0 ? lineTotal + securityDeposit : 0;
+  const lineTotal = days * pricePerDay * effectiveQty;
+  const depositTotal = securityDeposit * effectiveQty;
+  const total = days > 0 ? lineTotal + depositTotal : 0;
 
   // Kisi kalender bulan yang sedang ditampilkan
   const firstWeekday = (new Date(Date.UTC(month.y, month.m, 1)).getUTCDay() + 6) % 7;
@@ -160,8 +201,39 @@ export function BookingForm({
       return { y: d.getUTCFullYear(), m: d.getUTCMonth() };
     });
 
+  const presets = [1, 3, 7].filter((d) => d >= minRentalDays && d <= maxRentalDays);
+
   return (
     <div className="space-y-5">
+      {!canAcceptOrders && (
+        <div className="flex gap-2.5 rounded-2xl bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 ring-1 ring-amber-200">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>{unavailableReason ?? "Toko ini belum siap menerima pesanan baru saat ini."}</p>
+        </div>
+      )}
+
+      {presets.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs font-medium text-muted">Cepat:</span>
+          {presets.map((d) => (
+            <button
+              key={d}
+              type="button"
+              disabled={isLoading || isError}
+              onClick={() => applyPreset(d)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-semibold transition active:scale-95",
+                days === d
+                  ? "border-ink bg-ink text-canvas"
+                  : "border-line bg-canvas text-ink hover:border-ink",
+              )}
+            >
+              {d} hari
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="rounded-3xl bg-canvas p-3 ring-1 ring-line ml:p-4">
         <div className="mb-3 flex items-center justify-between">
           <button
@@ -212,7 +284,8 @@ export function BookingForm({
               {cells.map((key, i) => {
                 if (!key) return <span key={`blank-${i}`} />;
 
-                const st = status[key];
+                const entry = dayMap.get(key);
+                const st = entry?.status;
                 const available = !isLoading && !isError && st === "available";
                 const isStart = key === start;
                 const isEnd = key === end;
@@ -259,14 +332,46 @@ export function BookingForm({
         )}
 
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Tanggal yang dicoret sudah penuh atau tidak tersedia. Minimal sewa {minRentalDays} hari, maksimal{" "}
-          {maxRentalDays} hari.
+          Tanggal dicoret tidak tersedia. Minimal {minRentalDays} hari, maks {maxRentalDays} hari.
+          {minRentalDays === 1 && " Klik tanggal yang sama 2× untuk sewa 1 hari."}
         </p>
       </div>
 
+      {stock > 1 && (
+        <div className="flex items-center justify-between rounded-2xl bg-canvas px-4 py-3 ring-1 ring-line">
+          <div>
+            <p className="text-sm font-semibold text-ink">Jumlah unit</p>
+            <p className="text-xs text-muted">
+              {start ? `Tersedia ${maxAvailableQty} unit di tanggal terpilih` : `Total stok ${stock} unit`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              disabled={effectiveQty <= 1}
+              aria-label="Kurangi jumlah unit"
+              className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-ink disabled:opacity-40"
+            >
+              <Minus className="size-4" aria-hidden />
+            </button>
+            <span className="w-6 text-center font-display text-base font-bold tabular-nums">{effectiveQty}</span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.min(maxAvailableQty, q + 1))}
+              disabled={effectiveQty >= maxAvailableQty}
+              aria-label="Tambah jumlah unit"
+              className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-ink disabled:opacity-40"
+            >
+              <Plus className="size-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="min-h-6 text-sm font-medium text-ink" aria-live="polite">
         {!start && <p className="text-muted">Pilih tanggal mulai sewa.</p>}
-        {start && !end && <p>Mulai {shortDate(start)}. Sekarang pilih tanggal selesai.</p>}
+        {start && !end && <p>Mulai {shortDate(start)}. Pilih tanggal selesai.</p>}
         {start && end && (
           <p>
             {shortDate(start)} sampai {shortDate(end)} (<AnimatedNumber value={days} /> hari)
@@ -286,16 +391,17 @@ export function BookingForm({
             <div className="space-y-2.5 rounded-3xl bg-canvas p-4 text-sm text-muted ring-1 ring-line">
               <div className="flex justify-between gap-4">
                 <span>
-                  {formatRupiah(pricePerDay)} x <AnimatedNumber value={days} /> hari
+                  {formatRupiah(pricePerDay)} × <AnimatedNumber value={days} /> hari
+                  {effectiveQty > 1 ? ` × ${effectiveQty} unit` : ""}
                 </span>
                 <span className="text-ink">
                   <AnimatedNumber value={formatRupiah(lineTotal)} />
                 </span>
               </div>
-              {securityDeposit > 0 && (
+              {depositTotal > 0 && (
                 <div className="flex justify-between gap-4">
-                  <span>Uang jaminan</span>
-                  <span className="text-ink">{formatRupiah(securityDeposit)}</span>
+                  <span>Uang jaminan{effectiveQty > 1 ? ` (${effectiveQty} unit)` : ""}</span>
+                  <span className="text-ink">{formatRupiah(depositTotal)}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-ink">
@@ -330,9 +436,13 @@ export function BookingForm({
         variant="signal"
         className="h-14 w-full text-base"
         onClick={submit}
-        disabled={createBooking.isPending || !start || !end || days <= 0}
+        disabled={!canAcceptOrders || createBooking.isPending || !start || !end || days <= 0}
       >
-        {createBooking.isPending ? "Memproses..." : "Sewa sekarang"}
+        {!canAcceptOrders
+          ? "Belum menerima pesanan"
+          : createBooking.isPending
+            ? "Memproses..."
+            : "Sewa sekarang"}
       </Button>
     </div>
   );

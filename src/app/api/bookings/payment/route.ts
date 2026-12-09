@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import { route, readJson, ok } from "@/server/api";
+import { audit } from "@/server/audit";
 import { AppError } from "@/server/errors";
 import { uploadPaymentProofSchema } from "@/features/booking/schemas";
-import { db } from "@/server/db";
+import { db, TX_OPTIONS } from "@/server/db";
+import { sendWhatsApp } from "@/server/notifications";
 import { readUpload } from "@/server/uploads";
 
 // Folder tempat bukti transfer disimpan oleh API upload.
 const PROOF_FOLDER = "payment-proof";
 
-export const POST = route({ auth: true }, async ({ req, user }) => {
+export const POST = route({ auth: true }, async ({ req, user, meta }) => {
   const input = await readJson(req, uploadPaymentProofSchema);
 
   // Validasi file di luar transaksi (membaca disk lebih lambat dari database).
@@ -28,14 +30,17 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
 
   const sha256 = createHash("sha256").update(file.buf).digest("hex");
 
-  return await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { id: input.bookingId },
-      include: { payment: true },
+      include: {
+        payment: true,
+        store: { select: { ownerId: true, whatsapp: true, name: true } },
+      },
     });
 
     if (!booking) throw new AppError("Pesanan tidak ditemukan.", 404);
-    if (booking.customerId !== user!.id) {
+    if (booking.customerId !== user.id) {
       throw new AppError("Anda tidak memiliki akses ke pesanan ini.", 403);
     }
     if (!booking.payment) {
@@ -57,11 +62,8 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
       throw new AppError("Pembayaran sudah dikonfirmasi.", 400);
     }
 
-    // Batas waktu bayar (hanya untuk pembayaran pertama).
-    if (
-      booking.paymentDueAt &&
-      booking.paymentDueAt < new Date()
-    ) {
+    // Batas waktu bayar.
+    if (booking.paymentDueAt && booking.paymentDueAt < new Date()) {
       throw new AppError("Batas waktu pembayaran sudah lewat.", 409);
     }
 
@@ -86,7 +88,7 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
     await tx.paymentProof.create({
       data: {
         paymentId: booking.payment.id,
-        uploadedById: user!.id,
+        uploadedById: user.id,
         filePath: relativePath,
         mimeType: file.mimeType,
         sizeBytes: file.buf.length,
@@ -100,7 +102,7 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
       data: {
         status: "SUBMITTED",
         submittedAt: new Date(),
-        method: "BANK_TRANSFER",
+        method: input.method,
         rejectedAt: null,
         rejectionReason: null,
       },
@@ -117,16 +119,37 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
       throw new AppError("Status pesanan baru saja berubah. Muat ulang halaman.", 409);
     }
 
-    await tx.auditLog.create({
-      data: {
-        actorId: user!.id,
+    await audit(
+      {
+        actorId: user.id,
         action: "PAYMENT_PROOF_SUBMITTED",
         entityType: "Booking",
         entityId: booking.id,
-        metadata: JSON.stringify({ from: booking.status, to: "PAYMENT_SUBMITTED" }),
+        metadata: { from: booking.status, to: "PAYMENT_SUBMITTED", method: input.method },
+        ipAddress: meta.ip,
+      },
+      tx,
+    );
+
+    await tx.notification.create({
+      data: {
+        userId: booking.store.ownerId,
+        type: "PAYMENT_PROOF_SUBMITTED",
+        title: `Bukti bayar masuk #${booking.code}`,
+        body: `${user.name} mengunggah bukti pembayaran. Segera periksa dan konfirmasi.`,
+        href: `/dashboard/store/orders/${booking.code}`,
       },
     });
 
-    return ok({ message: "Bukti transfer berhasil diunggah." });
-  });
+    return { code: booking.code, storeWhatsapp: booking.store.whatsapp };
+  }, TX_OPTIONS);
+
+  if (result.storeWhatsapp) {
+    sendWhatsApp(
+      result.storeWhatsapp,
+      `Pelanggan sudah mengunggah bukti pembayaran untuk pesanan #${result.code}. Silakan periksa di dashboard toko PinjeS.`,
+    ).catch(() => {});
+  }
+
+  return ok({}, "Bukti transfer berhasil diunggah.");
 });

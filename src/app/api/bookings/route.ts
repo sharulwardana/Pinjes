@@ -5,14 +5,16 @@ import { createBooking } from "@/server/services/bookings";
 
 export const POST = route(
   { auth: true, rateLimit: { ...RATE_LIMITS.booking, key: "booking" } },
-  async ({ req, user }) => {
+  async ({ req, user, meta }) => {
     const input = await readJson(req, createBookingSchema);
     const booking = await createBooking(
       user,
       input.productId,
       input.startDate,
       input.endDate,
-      input.customerNote
+      input.customerNote,
+      input.quantity,
+      meta,
     );
     return ok(booking);
   },

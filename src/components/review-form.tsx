@@ -1,17 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Star } from "lucide-react";
+import { ImagePlus, Star, X } from "lucide-react";
+import { toast } from "sonner";
 import { createReviewSchema, CreateReviewInput } from "@/features/reviews/schemas";
 import { useSubmitReview } from "@/features/reviews/hooks";
+import { ACCEPT_IMAGES } from "@/lib/files";
 import { Button } from "@/components/ui/button";
+import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 
 const RATING_LABEL = ["", "Kurang", "Cukup", "Baik", "Sangat baik", "Luar biasa"];
 
-export function ReviewForm({ bookingId, productId }: { bookingId: string, productId: string }) {
+export function ReviewForm({ bookingId, productId }: { bookingId: string; productId: string }) {
   const submitMut = useSubmitReview();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -20,14 +26,36 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string, produc
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(createReviewSchema),
-    defaultValues: { bookingId, productId, rating: 5, comment: "" }
+    defaultValues: { bookingId, productId, rating: 5, comment: "", photoPath: undefined },
   });
 
   const watchedRating = useWatch({ control, name: "rating" });
+  const photoPath = useWatch({ control, name: "photoPath" });
   const rating = Number(watchedRating) || 0;
 
-  const onSubmit = (data: any) => {
-    submitMut.mutate(data as CreateReviewInput);
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    const fd = new FormData();
+    fd.append("kind", "review");
+    fd.append("file", file);
+    try {
+      const res = await fetch("/api/files/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Gagal mengunggah foto");
+      setValue("photoPath", json.data.path as string, { shouldValidate: true });
+      toast.success("Foto ulasan diunggah.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  };
+
+  const onSubmit = (data: CreateReviewInput) => {
+    submitMut.mutate({ ...data, photoPath: photoPath || undefined });
   };
 
   if (submitMut.isSuccess) {
@@ -95,7 +123,36 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string, produc
           )}
         </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting || submitMut.isPending} className="w-full">
+        <div className="space-y-2">
+          <span className="block text-sm font-semibold text-ink">Foto barang (opsional)</span>
+          {photoPath ? (
+            <div className="relative size-24 overflow-hidden rounded-2xl border border-line bg-canvas">
+              <ProductImage path={photoPath} alt="Foto ulasan" className="size-full object-cover" />
+              <button
+                type="button"
+                aria-label="Hapus foto ulasan"
+                onClick={() => setValue("photoPath", undefined)}
+                className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-ink/80 text-canvas"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-ink">
+              <ImagePlus className="size-4 text-muted" aria-hidden />
+              {uploadingPhoto ? "Mengunggah..." : "Tambah foto"}
+              <input
+                type="file"
+                accept={ACCEPT_IMAGES}
+                onChange={handlePhotoUpload}
+                disabled={uploadingPhoto || submitMut.isPending}
+                className="hidden"
+              />
+            </label>
+          )}
+        </div>
+
+        <Button type="submit" size="lg" disabled={isSubmitting || submitMut.isPending || uploadingPhoto} className="w-full">
           {isSubmitting || submitMut.isPending ? "Mengirim..." : "Kirim ulasan"}
         </Button>
       </form>

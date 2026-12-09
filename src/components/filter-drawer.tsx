@@ -33,8 +33,8 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
 
   return (
     <>
-      {/* Tombol mengambang di atas bottom navigation, hanya di bawah 1024px */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center lg:hidden">
+      {/* Tombol mengambang di atas bottom navigation (mobile) dan di dasar layar (tablet) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center md:bottom-6 lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}

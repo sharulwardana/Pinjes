@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSettings } from "@/server/settings";
+import { DEFAULT_SETTINGS, getSettings } from "@/server/settings";
 
 // 0812..., 812..., 62812... -> 62812...
 function whatsappHref(raw: string) {
@@ -12,7 +12,10 @@ function whatsappHref(raw: string) {
 const linkClass = "text-canvas/70 transition-colors hover:text-signal";
 
 export async function Footer() {
-    const settings = await getSettings();
+    const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+    const hasPostgres = (process.env.DATABASE_URL ?? "").startsWith("postgres");
+    const settings =
+        !isBuild && hasPostgres ? await getSettings().catch(() => DEFAULT_SETTINGS) : DEFAULT_SETTINGS;
     const support = settings.support_whatsapp ? whatsappHref(settings.support_whatsapp) : null;
 
     return (
@@ -69,7 +72,7 @@ export async function Footer() {
             {/* Wordmark raksasa sebagai penutup */}
             <p
                 aria-hidden
-                className="select-none whitespace-nowrap text-center font-display font-bold leading-[0.8] tracking-tighter text-canvas/[0.06]"
+                className="select-none whitespace-nowrap text-center font-display font-bold leading-[0.8] tracking-tighter text-canvas/6"
                 style={{ fontSize: "clamp(5rem, 24vw, 26rem)" }}
             >
                 pinjes

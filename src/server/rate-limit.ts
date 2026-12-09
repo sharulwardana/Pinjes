@@ -16,6 +16,8 @@ const globalStore = globalThis as unknown as { __rsRateLimit?: Map<string, Bucke
 const store = (globalStore.__rsRateLimit ??= new Map<string, Bucket>());
 
 export interface RateLimitRule {
+  /** Namespace key for the bucket so endpoints never collide. */
+  key?: string;
   /** Max hits per window. */
   limit: number;
   /** Window length in seconds. */
@@ -23,13 +25,13 @@ export interface RateLimitRule {
 }
 
 export const RATE_LIMITS = {
-  login: { limit: 8, windowSec: 15 * 60 },
-  loginFailures: { limit: 5, windowSec: 15 * 60 },
-  register: { limit: 5, windowSec: 60 * 60 },
-  booking: { limit: 10, windowSec: 10 * 60 },
-  upload: { limit: 20, windowSec: 10 * 60 },
-  mutation: { limit: 60, windowSec: 60 },
-} satisfies Record<string, RateLimitRule>;
+  login: { key: "login", limit: 8, windowSec: 15 * 60 },
+  loginFailures: { key: "login-fail", limit: 5, windowSec: 15 * 60 },
+  register: { key: "register", limit: 5, windowSec: 60 * 60 },
+  booking: { key: "booking", limit: 10, windowSec: 10 * 60 },
+  upload: { key: "upload", limit: 20, windowSec: 10 * 60 },
+  mutation: { key: "mut", limit: 60, windowSec: 60 },
+} satisfies Record<string, RateLimitRule & { key: string }>;
 
 function sweep(now: number) {
   if (store.size < 5_000) return;

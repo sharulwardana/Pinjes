@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, SearchX, X } from "lucide-react";
 import { db } from "@/server/db";
-import { searchProducts } from "@/server/services/products";
+import { getAvailableCities, searchProducts } from "@/server/services/products";
 import type { SearchInput } from "@/features/products/schemas";
 import { isDateKey, todayKey } from "@/lib/dates";
 import { formatDateRange, formatRupiah } from "@/lib/format";
@@ -47,13 +47,17 @@ const fieldClass =
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
 
-  const categories = await db.category.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-    select: { id: true, name: true, slug: true },
-  });
+  const [categories, cities] = await Promise.all([
+    db.category.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, slug: true },
+    }),
+    getAvailableCities(),
+  ]);
 
   const q = first(p.q)?.trim() || undefined;
+  const city = first(p.city)?.trim() || undefined;
   const activeCategory = categories.find((c) => c.slug === first(p.category));
   const sort = SORTS.find((s) => s.value === first(p.sort))?.value ?? "popular";
   const page = Math.max(1, toInt(first(p.page)) ?? 1);
@@ -72,6 +76,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const result = await searchProducts({
     q,
+    city,
     category: activeCategory?.slug,
     sort,
     page,
@@ -83,6 +88,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const current: Record<string, string | undefined> = {
     q,
+    city,
     category: activeCategory?.slug,
     sort: sort !== "popular" ? sort : undefined,
     minPrice: minPrice?.toString(),
@@ -95,6 +101,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   // Filter aktif ditampilkan sebagai chip yang bisa dihapus satu per satu.
   const activeFilters: { key: string; label: string; href: string }[] = [];
   if (q) activeFilters.push({ key: "q", label: `"${q}"`, href: link({ q: undefined }) });
+  if (city) activeFilters.push({ key: "city", label: `Kota: ${city}`, href: link({ city: undefined }) });
   if (activeCategory) {
     activeFilters.push({ key: "category", label: activeCategory.name, href: link({ category: undefined }) });
   }
@@ -141,6 +148,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </label>
                 <input id="q" name="q" defaultValue={q ?? ""} placeholder="Contoh: kamera" className={fieldClass} />
               </div>
+
+              {cities.length > 0 && (
+                <div className="space-y-2">
+                  <label htmlFor="city" className="text-sm font-semibold text-ink">
+                    Kota
+                  </label>
+                  <select id="city" name="city" defaultValue={city ?? ""} className={fieldClass}>
+                    <option value="">Semua kota</option>
+                    {cities.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold text-ink">Harga per hari (Rp)</legend>
@@ -285,24 +308,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               </div>
             ) : (
               <>
-                <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] md:gap-6">
+                <div className="grid grid-cols-1 gap-3.5 xs:grid-cols-2 xs:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
                   {result.items.map((product, i) => (
                     <ProductCard key={product.id} product={product} priority={i < 2} />
                   ))}
                 </div>
 
                 {result.totalPages > 1 && (
-                  <nav aria-label="Halaman hasil" className="mt-10 flex items-center justify-between gap-3 text-sm">
+                  <nav aria-label="Halaman hasil" className="mt-8 flex items-center justify-between gap-1.5 text-xs xs:mt-10 xs:gap-3 xs:text-sm">
                     {page > 1 ? (
                       <Link
                         href={link({ page: String(page - 1) })}
-                        className="inline-flex h-12 items-center gap-2 rounded-full border border-line bg-surface px-5 font-semibold text-ink transition hover:border-ink active:scale-95"
+                        className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 font-semibold text-ink transition hover:border-ink active:scale-95 xs:h-12 xs:gap-2 xs:px-5"
                       >
                         <ArrowLeft className="size-4" aria-hidden />
-                        Sebelumnya
+                        <span className="hidden xs:inline">Sebelumnya</span>
                       </Link>
                     ) : (
-                      <span className="w-28" />
+                      <span className="w-9 xs:w-28" />
                     )}
                     <span className="text-muted">
                       Halaman <span className="font-semibold text-ink">{page}</span> dari {result.totalPages}
@@ -310,16 +333,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     {page < result.totalPages ? (
                       <Link
                         href={link({ page: String(page + 1) })}
-                        className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-canvas transition hover:bg-ink/85 active:scale-95"
+                        className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-3 font-semibold text-canvas transition hover:bg-ink/85 active:scale-95 xs:h-12 xs:gap-2 xs:px-5"
                       >
-                        Berikutnya
+                        <span className="hidden xs:inline">Berikutnya</span>
                         <ArrowRight className="size-4" aria-hidden />
                       </Link>
                     ) : (
-                      <span className="w-28" />
+                      <span className="w-9 xs:w-28" />
                     )}
                   </nav>
                 )}
+
               </>
             )}
           </div>

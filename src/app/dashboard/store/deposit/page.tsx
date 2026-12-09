@@ -4,17 +4,24 @@ import { getCurrentUser } from "@/server/session";
 import { redirect } from "next/navigation";
 import { db } from "@/server/db";
 import { getSettings } from "@/server/settings";
-import { formatRupiah } from "@/lib/format";
+import { formatDateTime, formatRupiah, formatSignedRupiah, formatTimestampDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Deposit Toko | PinjeS",
+};
+
+const TX_TYPE_LABEL: Record<string, string> = {
+  TOP_UP: "Top-up disetujui",
+  SERVICE_FEE: "Potongan biaya layanan",
+  ADJUSTMENT: "Penyesuaian / pengembalian",
 };
 
 export default async function StoreDepositPage() {
   const user = await getCurrentUser();
   if (user?.role !== "STORE_OWNER" || !user.storeId) redirect("/login");
 
-  const [store, deposits, settings] = await Promise.all([
+  const [store, deposits, transactions, settings] = await Promise.all([
     db.store.findUnique({
       where: { id: user.storeId },
       select: { depositBalance: true },
@@ -22,7 +29,12 @@ export default async function StoreDepositPage() {
     db.deposit.findMany({
       where: { storeId: user.storeId },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 20,
+    }),
+    db.depositTransaction.findMany({
+      where: { storeId: user.storeId },
+      orderBy: { createdAt: "desc" },
+      take: 30,
     }),
     getSettings(),
   ]);
@@ -32,21 +44,21 @@ export default async function StoreDepositPage() {
   const platformAccount =
     settings.admin_bank_name && settings.admin_bank_account && settings.admin_bank_account_name
       ? {
-        bankName: settings.admin_bank_name,
-        accountNumber: settings.admin_bank_account,
-        accountName: settings.admin_bank_account_name,
-      }
+          bankName: settings.admin_bank_name,
+          accountNumber: settings.admin_bank_account,
+          accountName: settings.admin_bank_account_name,
+        }
       : null;
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="max-w-5xl space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-3xl">Dompet Deposit</h1>
         <p className="mt-1 text-sm text-muted">Kelola saldo deposit untuk membayar biaya layanan PinjeS.</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm flex flex-col justify-between">
+        <div className="flex flex-col justify-between rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
           <div>
             <h2 className="text-sm font-semibold text-muted">Saldo Deposit Saat Ini</h2>
             <p className="mt-2 font-display text-4xl font-bold tracking-tight text-ink">
@@ -64,10 +76,10 @@ export default async function StoreDepositPage() {
           </div>
         </div>
 
-        <DepositForm platformAccount={platformAccount} />
+        <DepositForm platformAccount={platformAccount} minimumDeposit={settings.minimum_deposit} />
       </div>
 
-      <div className="rounded-[1.75rem] border border-line bg-surface shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-sm">
         <div className="border-b border-line bg-canvas/60 p-5">
           <h3 className="font-display text-base font-bold text-ink">Riwayat Top-up</h3>
         </div>
@@ -88,15 +100,9 @@ export default async function StoreDepositPage() {
                 </thead>
                 <tbody className="divide-y divide-line text-xs">
                   {deposits.map((d) => (
-                    <tr key={d.id} className="hover:bg-canvas/40 transition">
-                      <td className="p-4 text-muted">
-                        {d.createdAt.toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="p-4 font-mono font-bold text-ink text-sm">{formatRupiah(d.amount)}</td>
+                    <tr key={d.id} className="transition hover:bg-canvas/40">
+                      <td className="p-4 text-muted">{formatTimestampDate(d.createdAt)}</td>
+                      <td className="p-4 font-mono text-sm font-bold text-ink">{formatRupiah(d.amount)}</td>
                       <td className="p-4">
                         {d.status === "PENDING" && (
                           <span className="inline-flex items-center rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-semibold text-yellow-800 ring-1 ring-inset ring-yellow-600/20">
@@ -125,6 +131,48 @@ export default async function StoreDepositPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Mutasi Ledger Deposit */}
+      <div className="overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-sm">
+        <div className="border-b border-line bg-canvas/60 p-5">
+          <h3 className="font-display text-base font-bold text-ink">Mutasi Saldo (Ledger)</h3>
+        </div>
+        {transactions.length === 0 ? (
+          <div className="p-12 text-center text-sm text-muted">Belum ada mutasi saldo.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line bg-canvas/40 text-left text-xs font-semibold text-muted">
+                  <th className="p-4">Waktu (WIB)</th>
+                  <th className="p-4">Jenis</th>
+                  <th className="p-4">Keterangan</th>
+                  <th className="p-4">Nominal</th>
+                  <th className="p-4">Saldo Akhir</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line text-xs">
+                {transactions.map((t) => (
+                  <tr key={t.id} className="transition hover:bg-canvas/40">
+                    <td className="p-4 text-muted">{formatDateTime(t.createdAt)}</td>
+                    <td className="p-4 font-semibold text-ink">{TX_TYPE_LABEL[t.type] ?? t.type}</td>
+                    <td className="p-4 text-muted">{t.description}</td>
+                    <td
+                      className={cn(
+                        "p-4 font-mono text-sm font-bold",
+                        t.amount < 0 ? "text-danger" : "text-success",
+                      )}
+                    >
+                      {formatSignedRupiah(t.amount)}
+                    </td>
+                    <td className="p-4 font-mono font-semibold text-ink">{formatRupiah(t.balanceAfter)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

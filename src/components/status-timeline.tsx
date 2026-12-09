@@ -54,7 +54,7 @@ export function StatusTimeline({ status, times }: StatusTimelineProps) {
             {!last && (
               <span
                 aria-hidden
-                className={cn("absolute left-[0.9375rem] top-8 bottom-0 w-0.5", done ? "bg-brand" : "bg-line")}
+                className={cn("absolute left-3.75 top-8 bottom-0 w-0.5", done ? "bg-brand" : "bg-line")}
               />
             )}
 

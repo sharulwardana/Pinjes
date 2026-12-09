@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, CheckCircle2, Clock, Landmark, MapPin, MessageCircle, QrCode, XCircle } from "lucide-react";
 import { requireRole } from "@/server/session";
 import { db } from "@/server/db";
+import { expireOverdueBookings } from "@/server/services/bookings";
 import { Badge } from "@/components/ui/badge";
 import { PaymentUploader } from "@/components/payment-uploader";
 import { CancelOrderBtn } from "@/components/cancel-order-btn";
@@ -12,6 +13,7 @@ import { ProductImage } from "@/components/product-image";
 import { StatusTimeline } from "@/components/status-timeline";
 import { BOOKING_STATUS_META, type BookingStatus, type Tone } from "@/features/booking/status";
 import { formatDateRange, formatDateTime, formatRupiah } from "@/lib/format";
+import { whatsappUrl } from "@/lib/utils";
 
 const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning" | "destructive" | "info"> = {
   neutral: "outline",
@@ -22,19 +24,13 @@ const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning"
   info: "info",
 };
 
-// 08123... -> 628123...
-function whatsappLink(raw: string) {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return null;
-  const normalized = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
-  return `https://wa.me/${normalized}`;
-}
-
 const card = "rounded-[1.75rem] bg-surface p-5 ring-1 ring-line md:rounded-4xl md:p-6";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireRole(["CUSTOMER", "STORE_OWNER"]);
   const p = await params;
+
+  await expireOverdueBookings();
 
   const booking = await db.booking.findUnique({
     where: { code: p.code, customerId: user.id },
@@ -54,8 +50,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
   const hasBank = Boolean(booking.store.bankAccountNumber);
   const hasQris = Boolean(booking.store.qrisImagePath);
   const hasPaymentInfo = hasBank || hasQris;
-  const waLink = whatsappLink(booking.store.whatsapp || booking.store.phone);
-  const securityDepositTotal = booking.items.reduce((acc, item) => acc + item.securityDeposit, 0);
+  const waRaw = booking.store.whatsapp || booking.store.phone;
+  const waLink = waRaw ? whatsappUrl(waRaw, `Halo ${booking.store.name}, terkait pesanan #${booking.code} di PinjeS.`) : null;
+  const securityDepositTotal = booking.items.reduce((acc, item) => acc + item.securityDeposit * item.quantity, 0);
   const firstItem = booking.items[0];
 
   const times = {
@@ -141,7 +138,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                     <QrCode className="size-4 shrink-0" aria-hidden />
                     {hasBank ? "Atau bayar dengan QRIS" : "Bayar dengan QRIS"}
                   </p>
-                  <div className="w-full max-w-[16rem] overflow-hidden rounded-2xl bg-white p-2 ring-1 ring-line">
+                  <div className="w-full max-w-64 overflow-hidden rounded-2xl bg-white p-2 ring-1 ring-line">
                     <ProductImage
                       path={booking.store.qrisImagePath}
                       alt={`QRIS ${booking.store.name}`}
@@ -152,7 +149,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
               )}
 
               {hasPaymentInfo ? (
-                <PaymentUploader bookingId={booking.id} />
+                <PaymentUploader bookingId={booking.id} hasBank={hasBank} hasQris={hasQris} />
               ) : (
                 <div className="space-y-3 rounded-3xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
                   <p>Toko ini belum mengisi informasi pembayaran. Hubungi toko untuk menanyakan cara bayar.</p>
@@ -218,22 +215,22 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
               {booking.items.map((item) => {
                 const photo = item.product.images[0]?.path;
                 return (
-                  <li key={item.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
-                    <div className="size-16 shrink-0 overflow-hidden rounded-2xl bg-line/60">
+                  <li key={item.id} className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0 xs:gap-4 xs:py-4">
+                    <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-line/60 xs:size-16 xs:rounded-2xl">
                       {photo && <ProductImage path={photo} alt="" className="size-full object-cover" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/p/${item.product.slug}`}
-                        className="block truncate font-display text-base font-semibold tracking-tight text-ink hover:underline"
+                        className="block truncate font-display text-sm font-semibold tracking-tight text-ink hover:underline xs:text-base"
                       >
                         {item.productName}
                       </Link>
-                      <p className="mt-0.5 text-sm text-muted">
-                        {item.days} hari x {formatRupiah(item.pricePerDay)}
+                      <p className="mt-0.5 text-xs text-muted xs:text-sm">
+                        {item.days} hari{item.quantity > 1 ? ` × ${item.quantity} unit` : ""} × {formatRupiah(item.pricePerDay)}
                       </p>
                     </div>
-                    <p className="shrink-0 font-semibold text-ink">{formatRupiah(item.lineTotal)}</p>
+                    <p className="shrink-0 text-sm font-semibold text-ink xs:text-base">{formatRupiah(item.lineTotal)}</p>
                   </li>
                 );
               })}
@@ -254,7 +251,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                 <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
                 <div>
                   <dt className="text-muted">Ambil dan kembalikan di</dt>
-                  <dd className="font-semibold text-ink">{booking.store.name}</dd>
+                  <dd className="font-semibold text-ink">
+                    <Link href={`/toko/${booking.store.slug}`} className="hover:underline">
+                      {booking.store.name}
+                    </Link>
+                  </dd>
                   {booking.store.address && <dd className="text-muted">{booking.store.address}</dd>}
                 </div>
               </div>

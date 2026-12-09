@@ -4,15 +4,15 @@ import type { Prisma } from "@prisma/client";
 import { requireRole } from "@/server/session";
 import { db } from "@/server/db";
 import { ownStoreId } from "@/server/policies";
+import { expireOverdueBookings } from "@/server/services/bookings";
 import { formatDateRange, formatRelative, formatRupiah } from "@/lib/format";
-import { FINISHED_STATUSES, type BookingStatus } from "@/features/booking/status";
+import { ORDER_FILTERS, type BookingStatus } from "@/features/booking/status";
 import { StatusPill } from "@/components/status-pill";
 import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Pesanan Masuk | PinjeS" };
 
-/** Status yang menunggu tindakan toko. */
 const ACTION_STATUSES: BookingStatus[] = ["PAYMENT_SUBMITTED", "PAYMENT_CONFIRMED", "READY_FOR_PICKUP", "RETURNED"];
 
 const ACTION_HINT: Partial<Record<BookingStatus, string>> = {
@@ -92,26 +92,18 @@ function OrderCard({ booking }: { booking: OrderRow }) {
   );
 }
 
-function Section({ title, count, rows }: { title: string; count: number; rows: OrderRow[] }) {
-  if (rows.length === 0) return null;
-  return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
-        {title}
-        <span className="rounded-full bg-line/70 px-2.5 py-0.5 font-sans text-xs font-semibold text-muted">{count}</span>
-      </h2>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {rows.map((b) => (
-          <OrderCard key={b.id} booking={b} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export default async function StoreOrdersPage() {
+export default async function StoreOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; q?: string }>;
+}) {
   const user = await requireRole(["STORE_OWNER"]);
   const storeId = ownStoreId(user);
+  const sp = await searchParams;
+  const activeTab = sp.tab ?? "need_action";
+  const query = (sp.q ?? "").trim().toLowerCase();
+
+  await expireOverdueBookings();
 
   const bookings = await db.booking.findMany({
     where: { storeId },
@@ -126,16 +118,88 @@ export default async function StoreOrdersPage() {
     },
   });
 
-  const needAction = bookings.filter((b) => ACTION_STATUSES.includes(b.status));
-  const running = bookings.filter((b) => !ACTION_STATUSES.includes(b.status) && !FINISHED_STATUSES.includes(b.status));
-  const history = bookings.filter((b) => FINISHED_STATUSES.includes(b.status));
+  const tabs = [
+    {
+      value: "need_action",
+      label: "Perlu tindakan",
+      count: bookings.filter((b) => ACTION_STATUSES.includes(b.status)).length,
+    },
+    { value: "all", label: "Semua", count: bookings.length },
+    ...ORDER_FILTERS.map((f) => ({
+      value: f.value,
+      label: f.label,
+      count: bookings.filter((b) => (f.statuses as readonly BookingStatus[]).includes(b.status as BookingStatus)).length,
+    })),
+  ];
+
+  const selectedFilter = ORDER_FILTERS.find((f) => f.value === activeTab);
+  const filtered = bookings.filter((b) => {
+    if (activeTab === "need_action") {
+      if (!ACTION_STATUSES.includes(b.status)) return false;
+    } else if (selectedFilter) {
+      if (!(selectedFilter.statuses as readonly BookingStatus[]).includes(b.status as BookingStatus)) return false;
+    }
+    if (query) {
+      const hay = `${b.code} ${b.customer.name} ${b.items.map((i) => i.productName).join(" ")}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  // Bila tab default "need_action" kosong saat pertama dibuka (tanpa ?tab=), tampilkan semua saja agar tidak terlihat kosong.
+  const effectiveList = !sp.tab && !query && activeTab === "need_action" && filtered.length === 0 ? bookings : filtered;
+  const effectiveTab = !sp.tab && !query && activeTab === "need_action" && filtered.length === 0 ? "all" : activeTab;
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-eyebrow text-muted">Kelola toko</p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">Pesanan masuk</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-eyebrow text-muted">Kelola toko</p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">Pesanan masuk</h1>
+        </div>
+        {bookings.length > 0 && (
+          <form action="/dashboard/store/orders" method="get" className="flex w-full gap-2 sm:w-auto">
+            {effectiveTab !== "all" && <input type="hidden" name="tab" value={effectiveTab} />}
+            <input
+              name="q"
+              defaultValue={sp.q ?? ""}
+              placeholder="Cari kode / penyewa..."
+              aria-label="Cari pesanan toko"
+              className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none sm:w-64"
+            />
+            <button
+              type="submit"
+              className="h-11 shrink-0 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
+            >
+              Cari
+            </button>
+          </form>
+        )}
       </div>
+
+      {bookings.length > 0 && (
+        <nav aria-label="Filter pesanan masuk" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {tabs.map((t) => {
+            const isActive = effectiveTab === t.value;
+            const href = `/dashboard/store/orders?tab=${t.value}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
+            return (
+              <Link
+                key={t.value}
+                href={href}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold transition",
+                  isActive ? "bg-ink text-canvas" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
+                )}
+              >
+                <span>{t.label}</span>
+                <span className={cn("rounded-full px-1.5 py-0.5 text-[0.65rem]", isActive ? "bg-canvas/20 text-canvas" : "bg-canvas text-ink")}>
+                  {t.count}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {bookings.length === 0 ? (
         <div className="grid place-items-center gap-2 rounded-[1.75rem] border border-dashed border-line px-6 py-24 text-center">
@@ -143,12 +207,19 @@ export default async function StoreOrdersPage() {
           <p className="text-lg font-semibold">Belum ada pesanan</p>
           <p className="max-w-sm text-sm text-muted">Pesanan dari pelanggan akan muncul di sini begitu ada yang menyewa barangmu.</p>
         </div>
+      ) : effectiveList.length === 0 ? (
+        <div className="rounded-[1.75rem] border border-dashed border-line px-6 py-16 text-center text-sm text-muted">
+          Tidak ada pesanan di kategori ini.{" "}
+          <Link href="/dashboard/store/orders?tab=all" className="font-semibold text-brand underline underline-offset-4">
+            Lihat semua pesanan
+          </Link>
+        </div>
       ) : (
-        <>
-          <Section title="Perlu tindakan" count={needAction.length} rows={needAction} />
-          <Section title="Sedang berjalan" count={running.length} rows={running} />
-          <Section title="Riwayat" count={history.length} rows={history} />
-        </>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {effectiveList.map((b) => (
+            <OrderCard key={b.id} booking={b} />
+          ))}
+        </div>
       )}
     </div>
   );

@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { db } from "@/server/db";
-import { searchProducts } from "@/server/services/products";
+import { getAvailableCities, searchProducts } from "@/server/services/products";
 import { LocationSearchBar } from "@/components/location-search-bar";
 import { HomeProductFeed } from "@/components/home-product-feed";
 import { HeroCollage } from "@/components/hero-collage";
@@ -67,8 +67,10 @@ const STEPS = [
   },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
-  const [result, categories, storeCount] = await Promise.all([
+  const [result, categories, storeCount, cities] = await Promise.all([
     searchProducts({ sort: "popular", page: 1 }),
     db.category.findMany({
       where: { isActive: true },
@@ -76,6 +78,7 @@ export default async function Home() {
       select: { id: true, name: true, slug: true, icon: true },
     }),
     db.store.count({ where: { status: "ACTIVE", deletedAt: null } }),
+    getAvailableCities(),
   ]);
 
   const stats = [
@@ -118,15 +121,15 @@ export default async function Home() {
             </Reveal>
 
             <Reveal immediate delay={0.28} className="mt-8">
-              <LocationSearchBar />
+              <LocationSearchBar cities={cities} />
             </Reveal>
 
             <Reveal immediate delay={0.4}>
-              <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-line pt-6">
+              <dl className="mt-8 grid max-w-xl grid-cols-3 gap-2 border-t border-line pt-5 xs:gap-4 xs:pt-6">
                 {stats.map((s) => (
                   <div key={s.label} className="flex flex-col">
-                    <dt className="order-2 mt-1 text-xs leading-snug text-muted">{s.label}</dt>
-                    <dd className="font-display text-3xl font-bold tracking-tight text-ink ml:text-4xl">
+                    <dt className="order-2 mt-1 text-[0.6875rem] leading-tight text-muted xs:text-xs">{s.label}</dt>
+                    <dd className="font-display text-2xl font-bold tracking-tight text-ink xs:text-3xl ml:text-4xl">
                       <CountUp value={s.value} />
                     </dd>
                   </div>
@@ -158,7 +161,7 @@ export default async function Home() {
               </Link>
             </div>
 
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-6">
+            <ul className="grid grid-cols-2 gap-2.5 xs:gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-6">
               {categories.map((c, i) => {
                 const Icon = categoryIcon(c.icon, c.slug);
                 return (
@@ -166,15 +169,15 @@ export default async function Home() {
                     <Reveal delay={i * 0.05} y={20} className="h-full">
                       <Link
                         href={`/search?category=${encodeURIComponent(c.slug)}`}
-                        className="group flex h-full min-h-36 flex-col justify-between rounded-[1.75rem] border border-line bg-surface p-5 transition duration-500 ease-out-expo hover:-translate-y-1 hover:border-ink hover:bg-ink hover:text-canvas"
+                        className="group flex h-full min-h-32 flex-col justify-between rounded-2xl border border-line bg-surface p-3.5 transition duration-500 ease-out-expo hover:-translate-y-1 hover:border-ink hover:bg-ink hover:text-canvas xs:min-h-36 xs:rounded-[1.75rem] xs:p-5"
                       >
-                        <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand transition-colors duration-500 group-hover:bg-signal group-hover:text-ink">
-                          <Icon className="size-5" aria-hidden />
+                        <span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand transition-colors duration-500 group-hover:bg-signal group-hover:text-ink xs:size-11">
+                          <Icon className="size-4.5 xs:size-5" aria-hidden />
                         </span>
-                        <span className="flex items-end justify-between gap-2">
-                          <span className="font-display text-lg font-semibold leading-tight tracking-tight">{c.name}</span>
+                        <span className="flex items-end justify-between gap-1.5">
+                          <span className="font-display text-sm font-semibold leading-tight tracking-tight xs:text-base ml:text-lg">{c.name}</span>
                           <ArrowUpRight
-                            className="size-5 shrink-0 -translate-x-1 translate-y-1 opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100"
+                            className="size-4 shrink-0 -translate-x-1 translate-y-1 opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 xs:size-5"
                             aria-hidden
                           />
                         </span>
@@ -230,12 +233,12 @@ export default async function Home() {
       {/* ── Cara kerja ───────────────────────────────────────── */}
       <section className="py-6 md:py-12">
         <div className="shell">
-          <div className="rounded-4xl bg-ink px-6 py-14 text-canvas md:rounded-[3rem] md:px-14 md:py-20">
-            <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+          <div className="rounded-3xl bg-ink px-4.5 py-10 text-canvas xs:rounded-4xl xs:px-6 xs:py-14 md:rounded-[3rem] md:px-14 md:py-20">
+            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
               <Reveal>
                 <p className="text-eyebrow text-signal">Cara menyewa</p>
-                <h2 className="text-title mt-4">Tiga langkah, tanpa ribet.</h2>
-                <p className="mt-5 max-w-sm text-base leading-relaxed text-canvas/70">
+                <h2 className="text-title mt-3 xs:mt-4">Tiga langkah, tanpa ribet.</h2>
+                <p className="mt-4 max-w-sm text-sm leading-relaxed text-canvas/70 xs:mt-5 xs:text-base">
                   Tidak ada saldo atau dompet digital. Kamu bayar langsung ke toko, jadi semuanya jelas dari awal.
                 </p>
               </Reveal>
@@ -243,8 +246,8 @@ export default async function Home() {
               <ol className="divide-y divide-white/10">
                 {STEPS.map((step, i) => (
                   <li key={step.title}>
-                    <Reveal delay={i * 0.08} className="flex gap-5 py-7 first:pt-0 last:pb-0 md:gap-8">
-                      <span className="font-display text-5xl font-bold leading-none text-signal md:text-7xl">
+                    <Reveal delay={i * 0.08} className="flex gap-3.5 py-6 first:pt-0 last:pb-0 xs:gap-5 xs:py-7 md:gap-8">
+                      <span className="font-display text-4xl font-bold leading-none text-signal xs:text-5xl md:text-7xl">
                         0{i + 1}
                       </span>
                       <div>
@@ -266,12 +269,12 @@ export default async function Home() {
       {/* ── Ajakan untuk pemilik toko ────────────────────────── */}
       <section className="py-6 md:py-12">
         <div className="shell">
-          <Reveal>
-            <div className="relative overflow-hidden rounded-4xl bg-signal px-6 py-14 text-ink md:rounded-[3rem] md:px-14 md:py-20">
-              <div className="relative flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-end">
+          <div className="relative overflow-hidden rounded-3xl bg-signal px-5 py-10 text-ink xs:rounded-4xl xs:px-6 xs:py-14 md:rounded-[3rem] md:px-14 md:py-20">
+            <Reveal>
+              <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end lg:gap-10">
                 <div className="max-w-2xl">
                   <h2 className="text-title">Punya toko rental? Biar barangmu ketemu penyewanya.</h2>
-                  <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75">
+                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/75 xs:mt-5 xs:text-base">
                     Daftarkan tokomu dan terima pesanan dari pelanggan sekitar. Uang sewa dibayar langsung ke rekening atau
                     QRIS tokomu. Biaya layanan per pesanan dipotong dari saldo deposit toko.
                   </p>
@@ -280,23 +283,24 @@ export default async function Home() {
                 <div className="flex w-full flex-col gap-3 ml:flex-row lg:w-auto">
                   <Link
                     href="/register"
-                    className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-ink px-8 text-base font-semibold text-canvas transition duration-300 hover:bg-ink/85 active:scale-[0.97]"
+                    className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-ink px-7 text-sm font-semibold text-canvas transition duration-300 hover:bg-ink/85 active:scale-[0.97] xs:h-14 xs:px-8 xs:text-base"
                   >
                     Daftarkan toko
                     <ArrowUpRight className="size-5" aria-hidden />
                   </Link>
                   <Link
                     href="/login"
-                    className="inline-flex h-14 items-center justify-center rounded-full border border-ink/25 px-8 text-base font-semibold text-ink transition duration-300 hover:border-ink hover:bg-ink/5 active:scale-[0.97]"
+                    className="inline-flex h-13 items-center justify-center rounded-full border border-ink/25 px-7 text-sm font-semibold text-ink transition duration-300 hover:border-ink hover:bg-ink/5 active:scale-[0.97] xs:h-14 xs:px-8 xs:text-base"
                   >
                     Masuk akun toko
                   </Link>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </Reveal>
+          </div>
         </div>
       </section>
+
     </main>
   );
 }

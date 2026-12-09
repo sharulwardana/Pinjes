@@ -44,7 +44,17 @@ next-env.d.ts
 # local databases & uploaded files
 /prisma/*.db
 /prisma/*.db-journal
+/prisma/*.db-wal
+/prisma/*.db-shm
 /storage/
 
 *.db
+*.db-wal
+*.db-shm
+*.zip
 /scratch
+
+# AI coding agent & IDE files (auto-generated locally by Next.js / VS Code)
+AGENTS.md
+CLAUDE.md
+.vscode/

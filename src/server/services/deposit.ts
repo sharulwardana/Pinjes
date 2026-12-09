@@ -1,21 +1,24 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { db } from "../db";
+import { db, TX_OPTIONS } from "../db";
+import { audit } from "../audit";
 import { CreateDepositInput } from "@/features/deposit/schemas";
 import { AppError } from "../errors";
-import { SessionUser } from "./auth";
+import type { RequestMeta, SessionUser } from "./auth";
+import { notifyAdmins } from "../notifications";
 import { readUpload } from "../uploads";
 import { getSettings } from "../settings";
 
 const PROOF_FOLDER = "deposit-proof";
 
-export async function createDepositRequest(user: SessionUser, input: CreateDepositInput) {
+export async function createDepositRequest(user: SessionUser, input: CreateDepositInput, meta: RequestMeta = {}) {
   if (user.role !== "STORE_OWNER" || !user.storeId) {
     throw new AppError("Akses ditolak.", 403);
   }
+  const storeId = user.storeId;
 
-  const settings = (await getSettings()) as unknown as Record<string, unknown>;
-  const minimum = Number(settings.minimum_deposit);
+  const settings = await getSettings();
+  const minimum = settings.minimum_deposit;
   if (Number.isFinite(minimum) && minimum > 0 && input.amount < minimum) {
     throw new AppError(
       `Minimal top-up Rp ${minimum.toLocaleString("id-ID")}.`,
@@ -39,27 +42,53 @@ export async function createDepositRequest(user: SessionUser, input: CreateDepos
 
   const sha256 = createHash("sha256").update(file.buf).digest("hex");
 
-  const duplicate = await db.deposit.findFirst({
-    where: { OR: [{ proofSha256: sha256 }, { proofPath: relativePath }] },
-    select: { id: true },
-  });
-  if (duplicate) {
-    throw new AppError("Bukti transfer ini sudah pernah diajukan.", 409);
-  }
+  return await db.$transaction(async (tx) => {
+    const duplicate = await tx.deposit.findFirst({
+      where: { OR: [{ proofSha256: sha256 }, { proofPath: relativePath }] },
+      select: { id: true },
+    });
+    if (duplicate) {
+      throw new AppError("Bukti transfer ini sudah pernah diajukan.", 409);
+    }
 
-  return await db.deposit.create({
-    data: {
-      storeId: user.storeId,
-      amount: input.amount,
-      senderBank: input.senderBank,
-      senderName: input.senderName,
-      transferDate: new Date(`${input.transferDate}T00:00:00.000Z`),
-      proofPath: relativePath,
-      proofMime: file.mimeType,
-      proofSha256: sha256,
-      status: "PENDING",
-    },
-  });
+    const deposit = await tx.deposit.create({
+      data: {
+        storeId,
+        amount: input.amount,
+        senderBank: input.senderBank,
+        senderName: input.senderName,
+        transferDate: new Date(`${input.transferDate}T00:00:00.000Z`),
+        proofPath: relativePath,
+        proofMime: file.mimeType,
+        proofSha256: sha256,
+        status: "PENDING",
+      },
+    });
+
+    await audit(
+      {
+        actorId: user.id,
+        action: "deposit.requested",
+        entityType: "Deposit",
+        entityId: deposit.id,
+        metadata: { storeId, amount: input.amount },
+        ipAddress: meta.ip,
+      },
+      tx,
+    );
+
+    await notifyAdmins(
+      {
+        type: "DEPOSIT_REQUESTED",
+        title: "Permintaan top-up deposit baru",
+        body: `Top-up sebesar Rp ${input.amount.toLocaleString("id-ID")} menunggu verifikasi.`,
+        href: "/admin",
+      },
+      tx,
+    );
+
+    return deposit;
+  }, TX_OPTIONS);
 }
 
 export async function getStoreDeposits(storeId: string) {

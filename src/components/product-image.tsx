@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
+import { fileUrl } from "@/lib/files";
 import { cn } from "@/lib/utils";
 
 interface ProductImageProps {
@@ -17,7 +18,9 @@ interface ProductImageProps {
  * Satu pintu untuk semua foto barang. Dilengkapi fallback visual jika gambar rusak/hilang.
  */
 export function ProductImage({ path, alt, className, priority = false }: ProductImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  const src = fileUrl(path);
+  const hasError = !src || failedPath === path;
 
   if (hasError) {
     return (
@@ -30,12 +33,12 @@ export function ProductImage({ path, alt, className, priority = false }: Product
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/api/files/${path}`}
+      src={src}
       alt={alt}
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"
-      onError={() => setHasError(true)}
+      onError={() => setFailedPath(path)}
       className={className}
     />
   );

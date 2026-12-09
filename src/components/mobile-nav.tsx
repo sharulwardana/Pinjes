@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { House, Package, Search, ShieldCheck, Store, User, type LucideIcon } from "lucide-react";
+import { Heart, House, Package, Search, ShieldCheck, Store, User, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +35,7 @@ export function MobileNav() {
     items.push({ href: "/dashboard/store", label: "Toko", icon: Store });
     items.push({ href: "/orders", label: "Pesanan", icon: Package });
   } else {
+    items.push({ href: "/favorites", label: "Favorit", icon: Heart });
     items.push({ href: "/orders", label: "Pesanan", icon: Package });
   }
 
@@ -43,7 +44,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed inset-x-3 bottom-3 z-40 md:hidden"
+      className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="flex items-center rounded-full border border-line bg-surface/85 p-1.5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl">

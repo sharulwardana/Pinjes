@@ -1,7 +1,8 @@
 import "server-only";
-import { db } from "../db";
+import { db, TX_OPTIONS } from "../db";
+import { audit } from "../audit";
 import { assertRole, canStoreAcceptBookings } from "../policies";
-import type { SessionUser } from "./auth";
+import type { RequestMeta, SessionUser } from "./auth";
 import { isDateKey, parseDateKey, todayKey } from "@/lib/dates";
 import { AppError } from "../errors";
 import { getSettings } from "../settings";
@@ -19,10 +20,15 @@ export async function createBooking(
   productId: string,
   startDateStr: string,
   endDateStr: string,
-  customerNote?: string
+  customerNote?: string,
+  quantity: number = 1,
+  meta: RequestMeta = {},
 ) {
   assertRole(user, ["CUSTOMER", "STORE_OWNER"]);
 
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new AppError("Jumlah barang tidak valid.", 400);
+  }
   if (!isDateKey(startDateStr) || !isDateKey(endDateStr) || startDateStr > endDateStr) {
     throw new AppError("Tanggal sewa tidak valid.", 400);
   }
@@ -37,7 +43,7 @@ export async function createBooking(
   const settings = await getSettings();
   const serviceFee = settings.service_fee;
 
-  return await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     // 1. Kunci produk lebih dulu supaya dua pemesan tidak lolos bersamaan.
     const locked = await tx.product.updateMany({
       where: { id: productId },
@@ -83,11 +89,11 @@ export async function createBooking(
     }
 
     // 2. Ketersediaan (stok per hari, blokir manual, booking kedaluwarsa diabaikan).
-    await assertRangeAvailable(tx, product, startDateStr, endDateStr, 1);
+    await assertRangeAvailable(tx, product, startDateStr, endDateStr, quantity);
 
     // 3. Harga
-    const lineTotal = product.pricePerDay * days;
-    const total = lineTotal + product.securityDeposit;
+    const lineTotal = product.pricePerDay * days * quantity;
+    const total = lineTotal + product.securityDeposit * quantity;
     const code = `PJ-${nanoid()}`;
 
     // 4. Simpan booking dan data pembayarannya
@@ -111,7 +117,7 @@ export async function createBooking(
             productName: product.name,
             pricePerDay: product.pricePerDay,
             securityDeposit: product.securityDeposit,
-            quantity: 1,
+            quantity,
             days,
             lineTotal,
           },
@@ -123,25 +129,41 @@ export async function createBooking(
       data: { bookingId: booking.id, amount: total, status: "PENDING" },
     });
 
-    await tx.auditLog.create({
-      data: {
+    await audit(
+      {
         actorId: user.id,
         action: "BOOKING_CREATED",
         entityType: "Booking",
         entityId: booking.id,
-        metadata: JSON.stringify({ code, days, total, platformFee: serviceFee }),
+        metadata: { code, days, quantity, total, platformFee: serviceFee },
+        ipAddress: meta.ip,
       },
-    });
+      tx,
+    );
 
-    if (product.store?.whatsapp) {
-      sendWhatsApp(
-        product.store.whatsapp,
-        `Halo! Ada pesanan sewa baru #${booking.code} untuk "${product.name}" (${days} hari, total Rp ${total.toLocaleString("id-ID")}). Silakan periksa dashboard toko kamu di PinjeS.`,
-      ).catch(() => {});
-    }
+    await notify(
+      product.store.ownerId,
+      {
+        type: "BOOKING_CREATED",
+        title: `Pesanan baru #${booking.code}`,
+        body: `${user.name} memesan ${product.name}${quantity > 1 ? ` (${quantity} unit)` : ""} selama ${days} hari.`,
+        href: `/dashboard/store/orders/${booking.code}`,
+      },
+      tx,
+    );
 
-    return booking;
-  });
+    return { booking, productName: product.name, storeWhatsapp: product.store.whatsapp };
+  }, TX_OPTIONS);
+
+  // Efek samping eksternal selalu dijalankan SETELAH transaksi commit.
+  if (result.storeWhatsapp) {
+    sendWhatsApp(
+      result.storeWhatsapp,
+      `Halo! Ada pesanan sewa baru #${result.booking.code} untuk "${result.productName}" (${days} hari, total Rp ${result.booking.total.toLocaleString("id-ID")}). Silakan periksa dashboard toko kamu di PinjeS.`,
+    ).catch(() => {});
+  }
+
+  return result.booking;
 }
 
 /**
@@ -165,14 +187,15 @@ export async function expireOverdueBookings(now: Date = new Date()): Promise<num
       });
       if (res.count === 0) return; // sudah berubah oleh request lain
       expired += 1;
-      await tx.auditLog.create({
-        data: {
+      await audit(
+        {
           action: "BOOKING_EXPIRED",
           entityType: "Booking",
           entityId: b.id,
-          metadata: JSON.stringify({ code: b.code }),
+          metadata: { code: b.code },
         },
-      });
+        tx,
+      );
       await notify(
         b.customerId,
         {
@@ -183,9 +206,16 @@ export async function expireOverdueBookings(now: Date = new Date()): Promise<num
         },
         tx,
       );
-    });
+    }, TX_OPTIONS);
   }
   return expired;
+}
+
+export async function cleanupExpiredSessions(now: Date = new Date()): Promise<number> {
+  const res = await db.session.deleteMany({
+    where: { expiresAt: { lt: now } },
+  });
+  return res.count;
 }
 
 export async function getCustomerBookings(user: SessionUser) {

@@ -49,7 +49,7 @@ export function NotificationsMenu() {
         if (!old) return old;
         return {
           unreadCount: 0,
-          items: old.items.map((i) => ({ ...i, readAt: new Date().toISOString() })),
+          items: old.items.map((i) => ({ ...i, readAt: i.readAt ?? new Date().toISOString() })),
         };
       });
     },
@@ -59,19 +59,26 @@ export function NotificationsMenu() {
   const unreadCount = data?.unreadCount ?? 0;
 
   useEffect(() => {
+    if (!open) return;
     const onDocClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
-  const handleToggle = () => {
-    const next = !open;
-    setOpen(next);
-    if (next && unreadCount > 0) {
+  const handleItemClick = () => {
+    setOpen(false);
+    if (unreadCount > 0 && !markReadMutation.isPending) {
       markReadMutation.mutate();
     }
   };
@@ -80,11 +87,13 @@ export function NotificationsMenu() {
     <div ref={menuRef} className="relative">
       <button
         type="button"
-        onClick={handleToggle}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
         aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
         className="relative grid size-10 place-items-center rounded-full text-ink/75 transition duration-200 hover:bg-line/40 hover:text-ink active:scale-95"
       >
-        <Bell className="size-5" />
+        <Bell className="size-5" aria-hidden />
         {unreadCount > 0 && (
           <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-signal text-[0.625rem] font-bold text-ink shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -93,16 +102,21 @@ export function NotificationsMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition sm:w-96">
+        <div
+          role="menu"
+          aria-label="Daftar notifikasi"
+          className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition sm:w-96"
+        >
           <div className="mb-2 flex items-center justify-between border-b border-line px-2 pb-2">
             <span className="text-sm font-bold text-ink">Notifikasi</span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => markReadMutation.mutate()}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                disabled={markReadMutation.isPending}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline disabled:opacity-50"
               >
-                <CheckCheck className="size-3.5" />
+                <CheckCheck className="size-3.5" aria-hidden />
                 Tandai dibaca
               </button>
             )}
@@ -111,7 +125,7 @@ export function NotificationsMenu() {
           <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
             {items.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center text-muted">
-                <Inbox className="size-7 opacity-40" />
+                <Inbox className="size-7 opacity-40" aria-hidden />
                 <p className="mt-2 text-xs">Belum ada notifikasi.</p>
               </div>
             ) : (
@@ -140,13 +154,16 @@ export function NotificationsMenu() {
                   <Link
                     key={item.id}
                     href={item.href}
-                    onClick={() => setOpen(false)}
+                    role="menuitem"
+                    onClick={handleItemClick}
                     className="block"
                   >
                     {content}
                   </Link>
                 ) : (
-                  <div key={item.id}>{content}</div>
+                  <div key={item.id} role="menuitem">
+                    {content}
+                  </div>
                 );
               })
             )}

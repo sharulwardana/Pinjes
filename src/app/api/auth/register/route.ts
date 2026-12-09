@@ -9,5 +9,5 @@ export const POST = route({ rateLimit: RATE_LIMITS.register }, async ({ req, met
   const user = await registerUser(input, meta);
   const session = await createSession(user.id, meta);
   await setSessionCookie(session.token, session.expiresAt);
-  return ok({ id: user.id, role: user.roleKey, storeId: null }, "Pendaftaran berhasil.");
+  return ok({ id: user.id, role: user.roleKey, storeId: user.storeId }, "Pendaftaran berhasil.");
 });

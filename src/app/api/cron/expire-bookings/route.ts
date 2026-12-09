@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { expireOverdueBookings } from "@/server/services/bookings";
+import { logger } from "@/server/logger";
+import { cleanupExpiredSessions, expireOverdueBookings } from "@/server/services/bookings";
 
 /**
  * Dipanggil penjadwal (cron host, Vercel Cron, dsb) tiap beberapa menit:
@@ -17,6 +18,14 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  const expired = await expireOverdueBookings();
-  return NextResponse.json({ expired });
+  try {
+    const [expired, sessionsCleaned] = await Promise.all([
+      expireOverdueBookings(),
+      cleanupExpiredSessions(),
+    ]);
+    return NextResponse.json({ expired, sessionsCleaned });
+  } catch (error) {
+    logger.error("cron expire-bookings failed", { error });
+    return NextResponse.json({ message: "Gagal memproses cron job." }, { status: 500 });
+  }
 }

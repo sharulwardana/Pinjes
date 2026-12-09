@@ -1,5 +1,4 @@
 import { ProductCard, type ProductCardData } from "@/components/product-card";
-import { Reveal } from "@/components/motion/reveal";
 
 /**
  * Grid otomatis: jumlah kolom menyesuaikan lebar layar (1 kolom di Mobile S,
@@ -7,12 +6,11 @@ import { Reveal } from "@/components/motion/reveal";
  */
 export function HomeProductFeed({ initialProducts }: { initialProducts: ProductCardData[] }) {
   return (
-    <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] md:gap-6">
+    <div className="grid grid-cols-1 gap-3.5 xs:grid-cols-2 xs:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
       {initialProducts.map((product, i) => (
-        <Reveal key={product.id} delay={(i % 4) * 0.06} y={20} className="h-full">
-          <ProductCard product={product} priority={i < 2} />
-        </Reveal>
+        <ProductCard key={product.id} product={product} priority={i < 2} />
       ))}
     </div>
   );
 }
+

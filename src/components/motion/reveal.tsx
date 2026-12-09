@@ -1,11 +1,11 @@
 "use client";
 
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-
 import { cn } from "@/lib/utils";
+import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 
-const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 interface RevealProps {
   children: ReactNode;
@@ -19,32 +19,76 @@ interface RevealProps {
 }
 
 /**
- * Muncul dengan naik halus. Hanya memakai opacity dan transform supaya ringan.
- * Untuk immediate (atas halaman/hero), memakai CSS animation agar SSR tidak render opacity: 0.
+ * Muncul dengan naik halus.
+ * Memiliki fallback timeout dan observer toleran agar di Chrome DevTools full-page
+ * screenshot, mode hemat daya mobile, dan scroll cepat tidak pernah ada konten yang blank.
  */
-export function Reveal({ children, className, delay = 0, y = 28, immediate = false }: RevealProps) {
-  if (immediate) {
+export function Reveal({ children, className, delay = 0, y = 20, immediate = false }: RevealProps) {
+  const reduceMotion = usePrefersReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(() => {
+    if (immediate) return true;
+    if (typeof window !== "undefined" && !("IntersectionObserver" in window)) return true;
+    return false;
+  });
+
+  const shouldBeVisible = visible || reduceMotion;
+
+  useEffect(() => {
+    if (shouldBeVisible) return;
+    const el = ref.current;
+    if (!el) return;
+
+    // Safety fallback: setelah 900ms, pastikan elemen terlihat otomatis
+    // Menjamin capture screenshot DevTools dan koneksi lambat tidak pernah blank
+    const timer = window.setTimeout(() => {
+      setVisible(true);
+    }, 900);
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          window.clearTimeout(timer);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px 300px 0px" },
+    );
+
+    observer.observe(el);
+
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [shouldBeVisible]);
+
+  if (immediate || reduceMotion) {
     return (
       <div
-        className={cn("animate-rise", className)}
-        style={delay ? { animationDelay: `${delay}s` } : undefined}
+        className={cn(!reduceMotion && "animate-rise", className)}
+        style={!reduceMotion && delay ? { animationDelay: `${delay}s` } : undefined}
       >
         {children}
       </div>
     );
   }
 
-  const transition = { duration: 0.8, ease: EASE, delay };
-
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -12% 0px" }}
-      transition={transition}
+    <div
+      ref={ref}
+      className={cn("transition-all duration-700", className)}
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? "none" : `translateY(${y}px)`,
+        transitionTimingFunction: EASE,
+        transitionDelay: visible && delay ? `${delay}s` : undefined,
+      }}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
+
+

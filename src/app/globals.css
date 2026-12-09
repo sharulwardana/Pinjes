@@ -24,6 +24,10 @@
   --color-brand: oklch(0.38 0.08 172);
   --color-brand-soft: oklch(0.93 0.05 172);
   --color-signal: oklch(0.93 0.19 120);
+  --color-success: oklch(0.46 0.13 155);
+  --color-warning: oklch(0.58 0.14 75);
+  --color-danger: oklch(0.52 0.19 25);
+  --color-info: oklch(0.5 0.12 250);
 
   /* Alias supaya komponen lama (Button, focus ring) ikut tema baru */
   --color-background: var(--color-canvas);
@@ -70,18 +74,6 @@ html {
   scroll-padding-top: 6rem;
 }
 
-/* Semua ukuran memakai rem, jadi antarmuka ikut membesar di layar lebar. */
-@media (width >= 1440px) {
-  html {
-    font-size: 106.25%;
-  }
-}
-@media (width >= 2560px) {
-  html {
-    font-size: 137.5%;
-  }
-}
-
 body {
   min-height: 100dvh;
   background: var(--color-canvas);
@@ -108,9 +100,12 @@ body {
 
 /* Lebar konten yang tumbuh mengikuti layar */
 @utility shell {
-  width: min(100% - 2rem, 80rem);
+  width: min(100% - 1.5rem, 80rem);
   margin-inline: auto;
 
+  @media (width >= 375px) {
+    width: min(100% - 2rem, 80rem);
+  }
   @media (width >= 768px) {
     width: min(100% - 4rem, 80rem);
   }
@@ -125,20 +120,30 @@ body {
 /* Tipografi fluid */
 @utility text-display {
   font-family: var(--font-display);
-  font-size: clamp(2.75rem, 1.4rem + 6.4vw, 7rem);
-  line-height: 0.92;
-  letter-spacing: -0.045em;
+  font-size: clamp(2.125rem, 1.4rem + 3.8vw, 6.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
   font-weight: 700;
   text-wrap: balance;
+
+  @media (width >= 768px) {
+    line-height: 0.94;
+    letter-spacing: -0.045em;
+  }
 }
 
 @utility text-title {
   font-family: var(--font-display);
-  font-size: clamp(1.875rem, 1.2rem + 2.6vw, 3.5rem);
-  line-height: 1;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.5rem, 1.15rem + 1.8vw, 3.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   font-weight: 700;
   text-wrap: balance;
+
+  @media (width >= 768px) {
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
 }
 
 @utility text-eyebrow {
@@ -160,26 +165,6 @@ body {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
-  }
-}
-
-/* Muncul saat di-scroll, murni CSS (tanpa JS) jika browser mendukung */
-@utility reveal-on-scroll {
-  @supports (animation-timeline: view()) {
-    animation: reveal-up linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 35%;
-  }
-}
-
-@keyframes reveal-up {
-  from {
-    opacity: 0;
-    transform: translateY(1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 

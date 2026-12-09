@@ -4,10 +4,13 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { useUpdateStoreSettings } from "@/features/store/hooks";
+import { ACCEPT_IMAGES } from "@/lib/files";
+import { whatsappUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ProductImage } from "@/components/product-image";
 
 interface StoreData {
   name?: string | null;
@@ -24,22 +27,17 @@ interface StoreData {
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
   qrisImagePath?: string | null;
+  logoPath?: string | null;
+  coverPath?: string | null;
 }
 
 const CITY_PRESETS = [
-  { city: "Sragen", lat: -7.4268, lng: 111.0236 },
+  { city: "Jakarta Selatan", lat: -6.2615, lng: 106.8106 },
+  { city: "Bandung", lat: -6.9175, lng: 107.6191 },
   { city: "Surakarta", lat: -7.5755, lng: 110.8243 },
   { city: "Semarang", lat: -6.9932, lng: 110.4203 },
   { city: "Yogyakarta", lat: -7.7956, lng: 110.3695 },
 ];
-
-function whatsappTestLink(raw: string) {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return null;
-  const normalized = digits.startsWith("62") ? digits : digits.startsWith("0") ? `62${digits.slice(1)}` : `62${digits}`;
-  const text = encodeURIComponent("Halo, ini uji coba pesan WhatsApp dari toko saya di PinjeS.");
-  return `https://wa.me/${normalized}?text=${text}`;
-}
 
 export function StoreSettingsForm({ store }: { store: StoreData }) {
   const updateMut = useUpdateStoreSettings();
@@ -50,7 +48,14 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
   const [qrisPath, setQrisPath] = useState<string | null>(store.qrisImagePath ?? null);
   const [qrisChanged, setQrisChanged] = useState(false);
-  const [qrisUploading, setQrisUploading] = useState(false);
+
+  const [logoPath, setLogoPath] = useState<string | null>(store.logoPath ?? null);
+  const [logoChanged, setLogoChanged] = useState(false);
+
+  const [coverPath, setCoverPath] = useState<string | null>(store.coverPath ?? null);
+  const [coverChanged, setCoverChanged] = useState(false);
+
+  const [uploadingKind, setUploadingKind] = useState<string | null>(null);
 
   const { register, handleSubmit, setValue, control } = useForm({
     defaultValues: {
@@ -69,7 +74,10 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
   });
 
   const watchedWa = useWatch({ control, name: "whatsapp" });
-  const waLink = watchedWa ? whatsappTestLink(watchedWa) : null;
+  const waDigits = (watchedWa ?? "").replace(/\D/g, "");
+  const waLink = waDigits
+    ? whatsappUrl(watchedWa, "Halo, ini uji coba pesan WhatsApp dari toko saya di PinjeS.")
+    : null;
 
   const setCoords = (newLat: number | null, newLng: number | null) => {
     setLat(newLat);
@@ -97,26 +105,30 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
     );
   };
 
-  const handleQrisUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadAsset = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: "qris" | "store-logo" | "store-cover",
+    onDone: (path: string) => void,
+    label: string,
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setQrisUploading(true);
+    setUploadingKind(kind);
     const fd = new FormData();
-    fd.append("kind", "qris");
+    fd.append("kind", kind);
     fd.append("file", file);
 
     try {
       const res = await fetch("/api/files/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message);
-      setQrisPath(json.data.path as string);
-      setQrisChanged(true);
-      toast.success("QRIS terunggah. Klik Simpan untuk menerapkan.");
+      onDone(json.data.path as string);
+      toast.success(`${label} terunggah. Klik Simpan untuk menerapkan.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal mengunggah QRIS.");
+      toast.error(err instanceof Error ? err.message : `Gagal mengunggah ${label}.`);
     } finally {
-      setQrisUploading(false);
+      setUploadingKind(null);
       e.target.value = "";
     }
   };
@@ -127,7 +139,9 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
       latitude: lat,
       longitude: lng,
       ...(qrisChanged ? { qrisImagePath: qrisPath } : {}),
-    } as never);
+      ...(logoChanged ? { logoPath } : {}),
+      ...(coverChanged ? { coverPath } : {}),
+    });
   };
 
   const hasCoords = lat !== null && lng !== null;
@@ -137,12 +151,120 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
     : null;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8 max-w-3xl">
+    <form onSubmit={handleSubmit(onSubmit)} className="max-w-3xl space-y-8">
       {/* 1. Profil */}
-      <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs space-y-6">
+      <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
         <div className="border-b border-line pb-3">
           <h2 className="font-display text-lg font-bold tracking-tight text-ink">1. Profil toko</h2>
-          <p className="text-xs text-muted mt-0.5">Informasi yang dilihat calon penyewa di katalog.</p>
+          <p className="mt-0.5 text-xs text-muted">Informasi dan tampilan yang dilihat calon penyewa di katalog.</p>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-muted">Logo toko (opsional)</Label>
+            <div className="flex items-center gap-3">
+              {logoPath ? (
+                <div className="size-16 shrink-0 overflow-hidden rounded-full border border-line bg-canvas">
+                  <ProductImage path={logoPath} alt="Logo toko" className="size-full object-cover" />
+                </div>
+              ) : (
+                <div className="grid size-16 shrink-0 place-items-center rounded-full border border-dashed border-line bg-canvas text-[10px] text-muted">
+                  Logo
+                </div>
+              )}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="logo-upload"
+                  className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                >
+                  {uploadingKind === "store-logo" ? "Mengunggah..." : logoPath ? "Ganti logo" : "Unggah logo"}
+                </label>
+                {logoPath && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLogoPath(null);
+                      setLogoChanged(true);
+                    }}
+                    className="text-left text-xs font-semibold text-red-600 hover:underline"
+                  >
+                    Hapus logo
+                  </button>
+                )}
+              </div>
+              <input
+                id="logo-upload"
+                type="file"
+                accept={ACCEPT_IMAGES}
+                className="hidden"
+                onChange={(e) =>
+                  uploadAsset(
+                    e,
+                    "store-logo",
+                    (p) => {
+                      setLogoPath(p);
+                      setLogoChanged(true);
+                    },
+                    "Logo toko",
+                  )
+                }
+                disabled={Boolean(uploadingKind) || updateMut.isPending}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-muted">Foto sampul toko (opsional)</Label>
+            <div className="flex items-center gap-3">
+              {coverPath ? (
+                <div className="h-16 w-28 shrink-0 overflow-hidden rounded-2xl border border-line bg-canvas">
+                  <ProductImage path={coverPath} alt="Sampul toko" className="size-full object-cover" />
+                </div>
+              ) : (
+                <div className="grid h-16 w-28 shrink-0 place-items-center rounded-2xl border border-dashed border-line bg-canvas text-[10px] text-muted">
+                  Sampul
+                </div>
+              )}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="cover-upload"
+                  className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                >
+                  {uploadingKind === "store-cover" ? "Mengunggah..." : coverPath ? "Ganti sampul" : "Unggah sampul"}
+                </label>
+                {coverPath && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoverPath(null);
+                      setCoverChanged(true);
+                    }}
+                    className="text-left text-xs font-semibold text-red-600 hover:underline"
+                  >
+                    Hapus sampul
+                  </button>
+                )}
+              </div>
+              <input
+                id="cover-upload"
+                type="file"
+                accept={ACCEPT_IMAGES}
+                className="hidden"
+                onChange={(e) =>
+                  uploadAsset(
+                    e,
+                    "store-cover",
+                    (p) => {
+                      setCoverPath(p);
+                      setCoverChanged(true);
+                    },
+                    "Sampul toko",
+                  )
+                }
+                disabled={Boolean(uploadingKind) || updateMut.isPending}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -177,10 +299,10 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
       </div>
 
       {/* 2. Kontak */}
-      <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs space-y-6">
+      <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
         <div className="border-b border-line pb-3">
           <h2 className="font-display text-lg font-bold tracking-tight text-ink">2. Kontak toko</h2>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="mt-0.5 text-xs text-muted">
             Penyewa memakai nomor WhatsApp ini untuk menghubungi tokomu.
           </p>
         </div>
@@ -202,7 +324,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-full border border-line bg-canvas text-ink font-semibold text-xs flex items-center shrink-0 hover:border-ink hover:bg-surface transition"
+                  className="flex shrink-0 items-center rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
                 >
                   Tes WhatsApp
                 </a>
@@ -219,14 +341,14 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
       </div>
 
       {/* 3. Lokasi */}
-      <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs space-y-6">
+      <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
         <div className="border-b border-line pb-3">
           <h2 className="font-display text-lg font-bold tracking-tight text-ink">3. Lokasi toko</h2>
-          <p className="text-xs text-muted mt-0.5">Titik ini menunjukkan di mana pelanggan mengambil dan mengembalikan barang.</p>
+          <p className="mt-0.5 text-xs text-muted">Titik ini menunjukkan di mana pelanggan mengambil dan mengembalikan barang.</p>
         </div>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="city" className="text-xs font-semibold text-muted">Kota</Label>
               <Input id="city" {...register("city")} disabled={updateMut.isPending} placeholder="Contoh: Semarang" />
@@ -251,7 +373,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-            <span className="text-muted font-medium">Isi cepat titik tengah kota:</span>
+            <span className="font-medium text-muted">Isi cepat titik tengah kota:</span>
             {CITY_PRESETS.map((p) => (
               <button
                 key={p.city}
@@ -260,7 +382,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   setCoords(p.lat, p.lng);
                   setValue("city", p.city);
                 }}
-                className="px-3 py-1 rounded-full bg-canvas border border-line hover:border-ink text-ink font-medium transition"
+                className="rounded-full border border-line bg-canvas px-3 py-1 font-medium text-ink transition hover:border-ink"
               >
                 {p.city}
               </button>
@@ -269,7 +391,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
           <div className="grid grid-cols-2 gap-4 pt-2">
             <div className="space-y-1.5">
-              <Label htmlFor="latitude" className="text-muted text-xs">Latitude</Label>
+              <Label htmlFor="latitude" className="text-xs text-muted">Latitude</Label>
               <Input
                 id="latitude"
                 type="number"
@@ -281,7 +403,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="longitude" className="text-muted text-xs">Longitude</Label>
+              <Label htmlFor="longitude" className="text-xs text-muted">Longitude</Label>
               <Input
                 id="longitude"
                 type="number"
@@ -295,11 +417,11 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
           </div>
 
           {mapUrl ? (
-            <div className="mt-4 pt-3 border-t border-line">
-              <div className="relative w-full h-64 rounded-2xl overflow-hidden border border-line bg-canvas">
-                <iframe title="Peta lokasi toko" src={mapUrl} className="w-full h-full border-0" loading="lazy" />
+            <div className="mt-4 border-t border-line pt-3">
+              <div className="relative h-64 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
+                <iframe title="Peta lokasi toko" src={mapUrl} className="h-full w-full border-0" loading="lazy" />
               </div>
-              <p className="text-[11px] text-muted mt-2">
+              <p className="mt-2 text-[11px] text-muted">
                 Pastikan pin berada tepat di lokasi tokomu, lalu sesuaikan koordinat kalau perlu.
               </p>
             </div>
@@ -310,10 +432,10 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
       </div>
 
       {/* 4. Pembayaran */}
-      <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs space-y-6">
+      <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
         <div className="border-b border-line pb-3">
           <h2 className="font-display text-lg font-bold tracking-tight text-ink">4. Pembayaran dari penyewa</h2>
-          <p className="text-xs text-muted mt-0.5">
+          <p className="mt-0.5 text-xs text-muted">
             Penyewa membayar langsung ke rekening atau QRIS ini. Isi minimal salah satunya, kalau tidak pelanggan tidak bisa membayar.
           </p>
         </div>
@@ -349,15 +471,14 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
             {qrisPath ? (
               <div className="flex items-start gap-4">
                 <div className="w-40 overflow-hidden rounded-2xl border border-line">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/files/${qrisPath}`} alt="QRIS toko" className="h-auto w-full" />
+                  <ProductImage path={qrisPath} alt="QRIS toko" className="h-auto w-full" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <label
                     htmlFor="qris-upload"
-                    className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink hover:border-ink hover:bg-surface transition"
+                    className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
                   >
-                    {qrisUploading ? "Mengunggah..." : "Ganti QRIS"}
+                    {uploadingKind === "qris" ? "Mengunggah..." : "Ganti QRIS"}
                   </label>
                   <button
                     type="button"
@@ -374,18 +495,28 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
             ) : (
               <label
                 htmlFor="qris-upload"
-                className="inline-block cursor-pointer rounded-full border border-dashed border-line bg-canvas px-5 py-2.5 text-xs font-semibold text-ink hover:border-ink hover:bg-surface transition"
+                className="inline-block cursor-pointer rounded-full border border-dashed border-line bg-canvas px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
               >
-                {qrisUploading ? "Mengunggah..." : "Pilih gambar QRIS"}
+                {uploadingKind === "qris" ? "Mengunggah..." : "Pilih gambar QRIS"}
               </label>
             )}
             <input
               id="qris-upload"
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept={ACCEPT_IMAGES}
               className="hidden"
-              onChange={handleQrisUpload}
-              disabled={qrisUploading || updateMut.isPending}
+              onChange={(e) =>
+                uploadAsset(
+                  e,
+                  "qris",
+                  (p) => {
+                    setQrisPath(p);
+                    setQrisChanged(true);
+                  },
+                  "QRIS",
+                )
+              }
+              disabled={Boolean(uploadingKind) || updateMut.isPending}
             />
             <p className="text-[11px] text-muted">PNG, JPG, atau WEBP. Perubahan baru berlaku setelah kamu klik Simpan.</p>
           </div>
@@ -396,8 +527,8 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
         <Button
           type="submit"
           size="lg"
-          disabled={updateMut.isPending || qrisUploading}
-          className="rounded-full px-8 h-12 font-semibold text-sm"
+          disabled={updateMut.isPending || Boolean(uploadingKind)}
+          className="h-12 rounded-full px-8 text-sm font-semibold"
         >
           {updateMut.isPending ? "Menyimpan..." : "Simpan pengaturan toko"}
         </Button>

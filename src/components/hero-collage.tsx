@@ -7,9 +7,9 @@ import type { ProductCardData } from "@/components/product-card";
 // Posisi tiga kartu yang saling menumpuk. Rotasi ada di pembungkus luar,
 // animasi melayang di pembungkus dalam, supaya transform keduanya tidak bentrok.
 const SLOTS = [
-  { box: "left-0 top-[8%] w-[54%] -rotate-6", delay: "0s" },
-  { box: "right-0 top-0 w-[50%] rotate-5", delay: "1.4s" },
-  { box: "left-[24%] bottom-0 w-[52%] -rotate-2", delay: "2.8s" },
+  { box: "left-1 xs:left-0 top-[8%] w-[53%] -rotate-6", delay: "0s" },
+  { box: "right-1 xs:right-0 top-0 w-[49%] rotate-5", delay: "1.4s" },
+  { box: "left-[24%] bottom-0 w-[51%] -rotate-2", delay: "2.8s" },
 ];
 
 export function HeroCollage({ products }: { products: ProductCardData[] }) {
@@ -20,7 +20,7 @@ export function HeroCollage({ products }: { products: ProductCardData[] }) {
     <div
       role="group"
       aria-label="Contoh barang yang bisa disewa"
-      className="relative mx-auto h-[26rem] w-full max-w-md ml:h-[30rem] lg:h-[36rem] lg:max-w-xl"
+      className="relative mx-auto h-70 w-full max-w-76 px-1.5 xs:h-88 xs:max-w-sm xs:px-0 ml:h-112 ml:max-w-md lg:h-144 lg:max-w-xl"
     >
       {items.map((p, i) => {
         const slot = SLOTS[i];
@@ -29,7 +29,7 @@ export function HeroCollage({ products }: { products: ProductCardData[] }) {
             <div className="animate-float" style={{ animationDelay: slot.delay }}>
               <Link
                 href={`/p/${p.slug}`}
-                className="group relative block aspect-[4/5] overflow-hidden rounded-[1.6rem] border-4 border-surface bg-line shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)]"
+                className="group relative block aspect-4/5 overflow-hidden rounded-[1.6rem] border-4 border-surface bg-line shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)]"
               >
                 <ProductImage
                   path={p.photos[0]}

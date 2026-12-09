@@ -121,7 +121,10 @@ export async function notify(
 }
 
 export async function notifyAdmins(input: NotifyInput, client: Tx = db) {
-  const admins = await client.user.findMany({ where: { roleKey: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+  const admins = await client.user.findMany({
+    where: { roleKey: "ADMIN", status: "ACTIVE", deletedAt: null },
+    select: { id: true },
+  });
   if (admins.length === 0) return;
   await client.notification.createMany({
     data: admins.map((a) => ({

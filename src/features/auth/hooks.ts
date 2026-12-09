@@ -1,38 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import type { LoginInput, RegisterInput } from "./schemas";
+import type { LoginInput, ProfileInput, RegisterInput } from "./schemas";
 import type { RoleKey } from "@prisma/client";
+import { errorMessage, fetchApi } from "@/lib/client-api";
 
 export interface SessionUser {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
   role: RoleKey;
   storeId: string | null;
-}
-
-export interface ApiError {
-  message: string;
-  errors?: Record<string, string[]>;
-}
-
-async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers),
-    },
-  });
-  const json = await res.json();
-  if (!res.ok) {
-    const err = new Error(json.message || "Terjadi kesalahan") as any;
-    err.info = json;
-    err.status = res.status;
-    throw err;
-  }
-  return json.data;
 }
 
 export function useAuth() {
@@ -42,6 +21,27 @@ export function useAuth() {
   });
 
   return { user, isLoading };
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+
+  return useMutation({
+    mutationFn: (data: ProfileInput) =>
+      fetchApi<SessionUser>("/api/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (updated) => {
+      toast.success("Profil berhasil diperbarui");
+      queryClient.setQueryData(["auth", "me"], updated);
+      router.refresh();
+    },
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal memperbarui profil"));
+    },
+  });
 }
 
 export function useLogin() {
@@ -68,8 +68,8 @@ export function useLogin() {
       else if (data.role === "STORE_OWNER") router.push("/dashboard/store");
       else router.push("/orders");
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal masuk");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal masuk"));
     },
   });
 }
@@ -97,8 +97,8 @@ export function useRegister() {
       if (data.role === "STORE_OWNER") router.push("/dashboard/store");
       else router.push("/orders");
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal mendaftar");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal mendaftar"));
     },
   });
 }
@@ -114,8 +114,8 @@ export function useLogout() {
       queryClient.setQueryData(["auth", "me"], null);
       router.push("/login");
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal keluar");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal keluar"));
     },
   });
 }

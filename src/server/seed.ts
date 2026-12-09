@@ -1,150 +1,224 @@
-import { PrismaClient } from "@prisma/client";
-import { copyFile, mkdir, readdir } from "node:fs/promises";
+import "dotenv/config";
+import { access, copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { PrismaClient, type RoleKey } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
-import { randomUUID } from "node:crypto";
-import { slugify } from "@/lib/utils";
+import { createPgPool } from "./pg-pool";
+import { readS3ConfigFromEnv, s3PutObject } from "./storage/s3-sign";
 
-const db = new PrismaClient();
+const connectionString = process.env.DATABASE_URL ?? "";
+if (!connectionString.startsWith("postgres://") && !connectionString.startsWith("postgresql://")) {
+  throw new Error("Seeder membutuhkan DATABASE_URL PostgreSQL (mis. dari Supabase).");
+}
 
-const UPLOADS_DIR = path.resolve(process.cwd(), "storage/uploads/product");
-const ARTIFACTS_DIR = path.resolve(process.env.USERPROFILE || "", ".gemini/antigravity-ide/brain");
+const pool = createPgPool(connectionString);
+const db = new PrismaClient({ adapter: new PrismaPg(pool) });
+const s3Config = readS3ConfigFromEnv();
+
+const UPLOAD_DIR = path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? "storage/uploads", "product");
+const SEED_ASSETS_DIR = path.resolve(process.cwd(), "prisma/seed-assets");
 
 async function hash(pw: string) {
   return bcrypt.hash(pw, 12);
 }
 
-async function getArtifactImages() {
-  try {
-    const brainId = process.env.BRAIN_ID || "ea279b1f-aa10-4810-9b64-f1afda5b98f1";
-    const dir = path.join(ARTIFACTS_DIR, brainId);
-    const files = await readdir(dir);
-    return files.filter(f => f.endsWith(".jpg")).map(f => path.join(dir, f));
-  } catch (e) {
-    console.error("No artifacts found", e);
-    return [];
+async function copySeedImage(assetFilename: string, targetName: string): Promise<string> {
+  const src = path.join(SEED_ASSETS_DIR, assetFilename);
+  const relativePath = `product/${targetName}`;
+
+  if (s3Config) {
+    const buf = await readFile(src);
+    await s3PutObject(s3Config, relativePath, buf, "image/jpeg");
+    return relativePath;
   }
+
+  const dest = path.join(UPLOAD_DIR, targetName);
+  try {
+    await access(dest);
+  } catch {
+    await copyFile(src, dest);
+  }
+  return relativePath;
 }
 
 export async function seed() {
-  console.log("Seeding database...");
-  
-  await mkdir(UPLOADS_DIR, { recursive: true });
-  
-  const artifactImages = await getArtifactImages();
-  const imagePaths: string[] = [];
-  
-  for (const file of artifactImages) {
-    const destName = `${randomUUID()}.jpg`;
-    await copyFile(file, path.join(UPLOADS_DIR, destName));
-    imagePaths.push(`product/${destName}`);
-  }
-  
-  if (imagePaths.length === 0) {
-    imagePaths.push("product/placeholder.jpg");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Seeder ditolak berjalan saat NODE_ENV=production.");
   }
 
+  console.log(`Menjalankan seeding database PinjeS (storage: ${s3Config ? s3Config.driver.toUpperCase() : "local"})...`);
+  if (!s3Config) {
+    await mkdir(UPLOAD_DIR, { recursive: true });
+  }
 
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || "admin@pinjes.local";
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "AdminPinjes123!";
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || "DemoPinjes123!";
 
-  // Ensure roles exist
-  const roles = [
-    { key: "ADMIN", name: "Admin", description: "Platform Administrator" },
-    { key: "STORE_OWNER", name: "Store Owner", description: "Pemilik Toko Rental" },
-    { key: "CUSTOMER", name: "Customer", description: "Penyewa Barang" }
+  // 1. Roles
+  const roles: { key: RoleKey; name: string }[] = [
+    { key: "ADMIN", name: "Admin" },
+    { key: "STORE_OWNER", name: "Pemilik Toko" },
+    { key: "CUSTOMER", name: "Pelanggan" },
   ];
   for (const r of roles) {
     await db.role.upsert({
-      where: { key: r.key as any },
-      update: {},
-      create: {
-        key: r.key as any,
-        name: r.name,
-      },
+      where: { key: r.key },
+      update: { name: r.name },
+      create: { key: r.key, name: r.name },
     });
   }
 
-  // 1. Admin
-  await db.user.create({
-    data: { name: "Admin", email: "admin@pinjes.local", passwordHash: await hash("admin123"), roleKey: "ADMIN" }
+  // 2. Default Admin Settings (idempotent, tidak menimpa setting yang sudah diubah admin)
+  const defaultSettings = [
+    { key: "platform_name", value: "PinjeS" },
+    { key: "service_fee", value: "5000" },
+    { key: "minimum_deposit", value: "50000" },
+    { key: "low_balance_threshold", value: "10000" },
+    { key: "payment_window_hours", value: "3" },
+    { key: "admin_bank_name", value: "BCA" },
+    { key: "admin_bank_account", value: "1234567890" },
+    { key: "admin_bank_account_name", value: "PT PinjeS Lokal Nusantara" },
+    { key: "support_whatsapp", value: "6281234567890" },
+    { key: "maintenance_mode", value: "false" },
+  ];
+  for (const s of defaultSettings) {
+    await db.adminSetting.upsert({
+      where: { key: s.key },
+      update: {},
+      create: s,
+    });
+  }
+
+  // 3. Users (upsert agar idempotent)
+  await db.user.upsert({
+    where: { email: adminEmail },
+    update: {},
+    create: {
+      name: "Admin PinjeS",
+      email: adminEmail,
+      passwordHash: await hash(adminPassword),
+      roleKey: "ADMIN",
+    },
   });
 
-  // 2. Customer
-  await db.user.create({
-    data: { name: "Penyewa Budi", email: "budi@example.com", passwordHash: await hash("budi123"), roleKey: "CUSTOMER" }
+  await db.user.upsert({
+    where: { email: "budi@example.com" },
+    update: {},
+    create: {
+      name: "Penyewa Budi",
+      email: "budi@example.com",
+      phone: "081234567891",
+      passwordHash: await hash(demoPassword),
+      roleKey: "CUSTOMER",
+    },
   });
 
-  // 3. Store Owner
-  const owner = await db.user.create({
-    data: { name: "Rendi Pemilik Toko", email: "rendi@example.com", passwordHash: await hash("rendi123"), roleKey: "STORE_OWNER" }
+  const owner = await db.user.upsert({
+    where: { email: "rendi@example.com" },
+    update: {},
+    create: {
+      name: "Rendi Pemilik Toko",
+      email: "rendi@example.com",
+      phone: "081234567892",
+      passwordHash: await hash(demoPassword),
+      roleKey: "STORE_OWNER",
+    },
   });
 
   // 4. Categories
   const categories = [
-    { id: "kamera", name: "Kamera", slug: "kamera" },
-    { id: "camping", name: "Camping", slug: "camping" },
-    { id: "elektronik", name: "Elektronik", slug: "elektronik" },
-    { id: "kendaraan", name: "Kendaraan", slug: "kendaraan" },
-    { id: "fashion", name: "Fashion", slug: "fashion" },
-    { id: "lainnya", name: "Lainnya", slug: "lainnya" }
+    { id: "kamera", name: "Kamera", slug: "kamera", icon: "camera", sortOrder: 1 },
+    { id: "camping", name: "Camping", slug: "camping", icon: "tent", sortOrder: 2 },
+    { id: "elektronik", name: "Elektronik", slug: "elektronik", icon: "gamepad-2", sortOrder: 3 },
+    { id: "kendaraan", name: "Kendaraan", slug: "kendaraan", icon: "bike", sortOrder: 4 },
+    { id: "fashion", name: "Fashion", slug: "fashion", icon: "shirt", sortOrder: 5 },
+    { id: "lainnya", name: "Lainnya", slug: "lainnya", icon: "package", sortOrder: 6 },
   ];
   for (const c of categories) {
     await db.category.upsert({
       where: { slug: c.slug },
-      update: {},
+      update: { name: c.name, icon: c.icon, sortOrder: c.sortOrder },
       create: c,
     });
   }
 
   // 5. Store
-  const store = await db.store.create({
-    data: {
+  const store = await db.store.upsert({
+    where: { ownerId: owner.id },
+    update: {},
+    create: {
       ownerId: owner.id,
       name: "Rendi Rent & Gear",
       slug: "rendi-rent",
+      tagline: "Sewa kamera, outdoor, dan hiburan terpercaya di Jakarta Selatan",
+      description: "Pusat penyewaan kamera, perlengkapan camping, dan gadget hiburan dengan kondisi unit terawat.",
       city: "Jakarta Selatan",
-      description: "Pusat penyewaan kamera dan gear camping terbaik di Jakarta Selatan.",
-      status: "ACTIVE"
-    }
+      address: "Jl. Kemang Raya No. 45, Jakarta Selatan",
+      whatsapp: "6281234567892",
+      openingHours: "Setiap hari 08:00 - 21:00 WIB",
+      latitude: -6.2607,
+      longitude: 106.8136,
+      bankName: "BCA",
+      bankAccountNumber: "8890123456",
+      bankAccountName: "Rendi Pratama",
+      depositBalance: 250000,
+      status: "ACTIVE",
+      verifiedAt: new Date(),
+    },
   });
 
-  // 5. Products
+  // 6. Products
   const products = [
-    { name: "Canon EOS R6 Mark II", category: "kamera", price: 350000, dep: 1000000 },
-    { name: "Sony Alpha A7 IV", category: "kamera", price: 400000, dep: 1200000 },
-    { name: "Fujifilm X-T30 II", category: "kamera", price: 200000, dep: 500000 },
-    { name: "DJI Mini 3 Pro Drone", category: "elektronik", price: 300000, dep: 1000000 },
-    { name: "GoPro HERO 12 Black", category: "kamera", price: 150000, dep: 400000 },
-    { name: "Tenda Dome 4 Orang Eiger", category: "camping", price: 75000, dep: 100000 },
-    { name: "Carrier Bag 60L Consina", category: "camping", price: 50000, dep: 100000 },
-    { name: "Proyektor Epson EB-X51", category: "elektronik", price: 250000, dep: 500000 },
-    { name: "PlayStation 5 Slim", category: "elektronik", price: 300000, dep: 1500000 },
-    { name: "Nintendo Switch OLED", category: "elektronik", price: 150000, dep: 800000 }
+    { slug: "seed-canon-eos-r6-mark-ii", name: "Canon EOS R6 Mark II", category: "kamera", price: 350000, dep: 1000000, asset: "canon_eos_r6.jpg", target: "seed-canon-eos-r6.jpg" },
+    { slug: "seed-sony-alpha-a7-iv", name: "Sony Alpha A7 IV", category: "kamera", price: 400000, dep: 1200000, asset: "sony_a7iv.jpg", target: "seed-sony-a7iv.jpg" },
+    { slug: "seed-fujifilm-x-t30-ii", name: "Fujifilm X-T30 II", category: "kamera", price: 200000, dep: 500000, asset: "fujifilm_xt30.jpg", target: "seed-fujifilm-xt30.jpg" },
+    { slug: "seed-dji-mini-3-pro-drone", name: "DJI Mini 3 Pro Drone", category: "elektronik", price: 300000, dep: 1000000, asset: "dji_mini_drone.jpg", target: "seed-dji-mini-drone.jpg" },
+    { slug: "seed-gopro-hero-12-black", name: "GoPro HERO 12 Black", category: "kamera", price: 150000, dep: 400000, asset: "gopro_hero12.jpg", target: "seed-gopro-hero12.jpg" },
+    { slug: "seed-tenda-dome-4-orang-eiger", name: "Tenda Dome 4 Orang Eiger", category: "camping", price: 75000, dep: 100000, asset: "tenda_dome.jpg", target: "seed-tenda-dome.jpg" },
+    { slug: "seed-carrier-bag-60l-consina", name: "Carrier Bag 60L Consina", category: "camping", price: 50000, dep: 100000, asset: "carrier_60l.jpg", target: "seed-carrier-60l.jpg" },
+    { slug: "seed-proyektor-epson-eb-x51", name: "Proyektor Epson EB-X51", category: "elektronik", price: 250000, dep: 500000, asset: "proyektor_epson.jpg", target: "seed-proyektor-epson.jpg" },
+    { slug: "seed-playstation-5-slim", name: "PlayStation 5 Slim", category: "elektronik", price: 300000, dep: 1500000, asset: "ps5_slim.jpg", target: "seed-ps5-slim.jpg" },
+    { slug: "seed-nintendo-switch-oled", name: "Nintendo Switch OLED", category: "elektronik", price: 150000, dep: 800000, asset: "switch_oled.jpg", target: "seed-switch-oled.jpg" },
+    { slug: "seed-honda-scoopy-prestige", name: "Honda Scoopy Prestige", category: "kendaraan", price: 140000, dep: 300000, asset: "honda_scoopy.jpg", target: "seed-honda-scoopy.jpg" },
+    { slug: "seed-sepeda-lipat-polygon", name: "Sepeda Lipat Polygon Urbano", category: "kendaraan", price: 85000, dep: 200000, asset: "sepeda_lipat.jpg", target: "seed-sepeda-lipat.jpg" },
+    { slug: "seed-sound-system-portable", name: "Sound System Portable & Mic", category: "lainnya", price: 220000, dep: 400000, asset: "sound_system.jpg", target: "seed-sound-system.jpg" },
   ];
 
-  for (let i = 0; i < products.length; i++) {
-    const p = products[i];
-    // Assign a random artifact image if available, cycling through
-    const photo = imagePaths[i % imagePaths.length];
+  for (const p of products) {
+    const existing = await db.product.findUnique({ where: { slug: p.slug }, select: { id: true } });
+    if (existing) continue;
+    const photo = await copySeedImage(p.asset, p.target);
     await db.product.create({
       data: {
         storeId: store.id,
         categoryId: p.category,
         name: p.name,
-        slug: slugify(p.name) + `-${Math.random().toString(36).slice(2, 6)}`,
-        description: `Sewa ${p.name} harian dengan harga bersahabat. Kondisi sangat terawat dan siap pakai.`,
+        slug: p.slug,
+        description: `Sewa ${p.name} harian dengan harga bersahabat. Kondisi terawat, bersih, dan siap pakai.`,
         pricePerDay: p.price,
         securityDeposit: p.dep,
         stock: 2,
         city: store.city,
-        images: {
-          create: [{ path: photo }]
-        },
-        rentalCount: Math.floor(Math.random() * 50),
-      }
+        images: { create: [{ path: photo, sortOrder: 0 }] },
+      },
     });
   }
 
-  console.log("Seeding complete!");
+  console.log("Seeding database selesai!");
 }
 
-seed().catch(console.error).finally(() => db.$disconnect());
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  seed()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await db.$disconnect();
+      await pool.end();
+    });
+}

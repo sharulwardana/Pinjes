@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ProductImage } from "@/components/product-image";
 import {
   BOOKING_STATUS_META,
-  FINISHED_STATUSES,
+  ORDER_FILTERS,
   type BookingStatus,
   type Tone,
 } from "@/features/booking/status";
@@ -36,11 +36,11 @@ function OrderCard({ booking }: { booking: Booking }) {
     <Link
       href={`/orders/${booking.code}`}
       className={cn(
-        "group flex gap-4 rounded-[1.75rem] bg-surface p-3 ring-1 transition duration-500 ease-out-expo hover:-translate-y-1 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.3)] ml:gap-5 ml:p-4",
+        "group flex gap-3 rounded-2xl bg-surface p-2.5 ring-1 transition duration-500 ease-out-expo hover:-translate-y-1 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.3)] xs:gap-4 xs:rounded-[1.75rem] xs:p-3 ml:gap-5 ml:p-4",
         needsAction ? "ring-2 ring-signal" : "ring-line",
       )}
     >
-      <div className="size-24 shrink-0 overflow-hidden rounded-2xl bg-line/60 ml:size-28 md:size-32">
+      <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-line/60 xs:size-24 xs:rounded-2xl ml:size-28 md:size-32">
         {photo && (
           <ProductImage
             path={photo}
@@ -57,32 +57,32 @@ function OrderCard({ booking }: { booking: Booking }) {
             <span className="font-mono text-xs text-muted">#{booking.code}</span>
           </div>
 
-          <h2 className="mt-2 truncate font-display text-lg font-semibold tracking-tight text-ink">
+          <h2 className="mt-2 truncate font-display text-base font-semibold tracking-tight text-ink xs:text-lg">
             {firstItem?.productName ?? "Pesanan"}
             {extra > 0 && <span className="text-sm font-normal text-muted"> +{extra} barang</span>}
           </h2>
-          <p className="mt-0.5 truncate text-sm text-muted">{booking.store.name}</p>
+          <p className="mt-0.5 truncate text-xs text-muted xs:text-sm">{booking.store.name}</p>
 
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
-            <CalendarDays className="size-4 shrink-0" aria-hidden />
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted xs:text-sm">
+            <CalendarDays className="size-3.5 shrink-0 xs:size-4" aria-hidden />
             {formatDateRange(booking.startDate, booking.endDate, { short: true })}
           </p>
 
           {status === "PAYMENT_REJECTED" && booking.payment?.rejectionReason && (
-            <p className="mt-2 line-clamp-2 text-sm text-red-700">Ditolak: {booking.payment.rejectionReason}</p>
+            <p className="mt-2 line-clamp-2 text-xs text-danger xs:text-sm">Ditolak: {booking.payment.rejectionReason}</p>
           )}
         </div>
 
-        <div className="flex items-end justify-between gap-3">
-          <p className="font-display text-xl font-bold tracking-tight text-ink">{formatRupiah(booking.total)}</p>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <p className="font-display text-lg font-bold tracking-tight text-ink xs:text-xl">{formatRupiah(booking.total)}</p>
           <span
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
+              "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition xs:h-10 xs:px-4 xs:text-sm",
               needsAction ? "bg-signal text-ink" : "bg-canvas text-ink group-hover:bg-ink group-hover:text-canvas",
             )}
           >
             {status === "PAYMENT_REJECTED" ? "Unggah ulang" : needsAction ? "Bayar sekarang" : "Detail"}
-            <ArrowUpRight className="size-4" aria-hidden />
+            <ArrowUpRight className="size-3.5 xs:size-4" aria-hidden />
           </span>
         </div>
       </div>
@@ -90,33 +90,89 @@ function OrderCard({ booking }: { booking: Booking }) {
   );
 }
 
-function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <section aria-label={title}>
-      <h2 className="mb-4 flex items-center gap-3 font-display text-xl font-bold tracking-tight text-ink">
-        {title}
-        <span className="rounded-full bg-canvas px-2.5 py-0.5 font-sans text-xs font-semibold text-muted ring-1 ring-line">
-          {count}
-        </span>
-      </h2>
-      <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] md:gap-5">{children}</div>
-    </section>
-  );
-}
-
-export default async function CustomerOrdersPage() {
+export default async function CustomerOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; q?: string }>;
+}) {
   const user = await requireRole(["CUSTOMER", "STORE_OWNER"]);
+  const sp = await searchParams;
+  const activeTab = sp.tab ?? "all";
+  const query = (sp.q ?? "").trim().toLowerCase();
+
   const bookings = await getCustomerBookings(user);
 
-  const history = bookings.filter((b) => FINISHED_STATUSES.includes(b.status as BookingStatus));
-  const running = bookings.filter((b) => !FINISHED_STATUSES.includes(b.status as BookingStatus));
+  const selectedFilter = ORDER_FILTERS.find((f) => f.value === activeTab);
+  const filtered = bookings.filter((b) => {
+    if (selectedFilter && !(selectedFilter.statuses as readonly BookingStatus[]).includes(b.status as BookingStatus)) {
+      return false;
+    }
+    if (query) {
+      const hay = `${b.code} ${b.store.name} ${b.items.map((i) => i.productName).join(" ")}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  const tabs = [
+    { value: "all", label: "Semua", count: bookings.length },
+    ...ORDER_FILTERS.map((f) => ({
+      value: f.value,
+      label: f.label,
+      count: bookings.filter((b) => (f.statuses as readonly BookingStatus[]).includes(b.status as BookingStatus)).length,
+    })),
+  ];
 
   return (
-    <div className="shell space-y-10 pb-8 pt-4 md:space-y-12 md:pt-8">
-      <header>
-        <p className="text-eyebrow text-brand">Akun</p>
-        <h1 className="text-title mt-3 text-ink">Pesanan saya</h1>
+    <div className="shell space-y-8 pb-12 pt-4 md:pt-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-eyebrow text-brand">Akun</p>
+          <h1 className="text-title mt-3 text-ink">Pesanan saya</h1>
+        </div>
+        {bookings.length > 0 && (
+          <form action="/orders" method="get" className="flex w-full gap-2 sm:w-auto">
+            {activeTab !== "all" && <input type="hidden" name="tab" value={activeTab} />}
+            <input
+              name="q"
+              defaultValue={sp.q ?? ""}
+              placeholder="Cari kode / barang..."
+              aria-label="Cari pesanan"
+              className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none sm:w-64"
+            />
+            <button
+              type="submit"
+              className="h-11 shrink-0 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
+            >
+              Cari
+            </button>
+          </form>
+        )}
       </header>
+
+      {bookings.length > 0 && (
+        <nav aria-label="Filter status pesanan" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {tabs.map((t) => {
+            const isActive = activeTab === t.value;
+            const href = t.value === "all" ? (query ? `/orders?q=${encodeURIComponent(query)}` : "/orders") : `/orders?tab=${t.value}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
+            return (
+              <Link
+                key={t.value}
+                href={href}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold transition",
+                  isActive ? "bg-ink text-canvas" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
+                )}
+              >
+                <span>{t.label}</span>
+                <span className={cn("rounded-full px-1.5 py-0.5 text-[0.65rem]", isActive ? "bg-canvas/20 text-canvas" : "bg-canvas text-ink")}>
+                  {t.count}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {bookings.length === 0 ? (
         <div className="flex flex-col items-center rounded-4xl border border-dashed border-line bg-surface/60 px-5 py-20 text-center">
@@ -135,23 +191,19 @@ export default async function CustomerOrdersPage() {
             <ArrowUpRight className="size-4" aria-hidden />
           </Link>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-4xl border border-dashed border-line bg-surface/60 px-5 py-16 text-center text-sm text-muted">
+          Tidak ada pesanan yang cocok dengan filter saat ini.{" "}
+          <Link href="/orders" className="font-semibold text-brand underline underline-offset-4">
+            Tampilkan semua
+          </Link>
+        </div>
       ) : (
-        <>
-          {running.length > 0 && (
-            <Section title="Sedang berjalan" count={running.length}>
-              {running.map((b) => (
-                <OrderCard key={b.id} booking={b} />
-              ))}
-            </Section>
-          )}
-          {history.length > 0 && (
-            <Section title="Riwayat" count={history.length}>
-              {history.map((b) => (
-                <OrderCard key={b.id} booking={b} />
-              ))}
-            </Section>
-          )}
-        </>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] md:gap-5">
+          {filtered.map((b) => (
+            <OrderCard key={b.id} booking={b} />
+          ))}
+        </div>
       )}
     </div>
   );

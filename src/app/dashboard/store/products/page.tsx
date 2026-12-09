@@ -13,17 +13,35 @@ export const metadata = { title: "Daftar Barang | PinjeS" };
 const PRODUCT_STATUS: Record<string, { label: string; className: string }> = {
   ACTIVE: { label: "Aktif", className: "bg-brand-soft text-brand" },
   DRAFT: { label: "Draf", className: "bg-amber-100 text-amber-900" },
+  INACTIVE: { label: "Nonaktif", className: "bg-line text-muted" },
 };
 
-export default async function StoreProductsPage() {
+const TABS = [
+  { value: "all", label: "Aktif & Draf" },
+  { value: "ACTIVE", label: "Aktif" },
+  { value: "DRAFT", label: "Draf" },
+  { value: "INACTIVE", label: "Nonaktif" },
+] as const;
+
+export default async function StoreProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   const user = await requireRole(["STORE_OWNER"]);
   const storeId = ownStoreId(user);
+  const sp = await searchParams;
+  const activeTab = TABS.find((t) => t.value === sp.status)?.value ?? "all";
 
-  const products = await db.product.findMany({
-    where: { storeId, status: { not: "INACTIVE" }, deletedAt: null },
+  const allProducts = await db.product.findMany({
+    where: { storeId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     include: { images: { take: 1, orderBy: { sortOrder: "asc" }, select: { path: true } } },
   });
+
+  const products = allProducts.filter((p) =>
+    activeTab === "all" ? p.status !== "INACTIVE" : p.status === activeTab,
+  );
 
   return (
     <div className="space-y-8">
@@ -39,16 +57,43 @@ export default async function StoreProductsPage() {
         </Button>
       </div>
 
+      {allProducts.length > 0 && (
+        <nav aria-label="Filter status barang" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {TABS.map((t) => {
+            const count =
+              t.value === "all"
+                ? allProducts.filter((p) => p.status !== "INACTIVE").length
+                : allProducts.filter((p) => p.status === t.value).length;
+            const active = activeTab === t.value;
+            return (
+              <Link
+                key={t.value}
+                href={t.value === "all" ? "/dashboard/store/products" : `/dashboard/store/products?status=${t.value}`}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold transition",
+                  active ? "bg-ink text-canvas" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
+                )}
+              >
+                <span>{t.label}</span>
+                <span className={cn("rounded-full px-1.5 py-0.5 text-[0.65rem]", active ? "bg-canvas/20 text-canvas" : "bg-canvas text-ink")}>
+                  {count}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
       {products.length === 0 ? (
         <div className="grid place-items-center gap-3 rounded-[1.75rem] border border-dashed border-line px-6 py-24 text-center">
-          <p className="text-lg font-semibold">Belum ada barang</p>
-          <p className="max-w-sm text-sm text-muted">Mulai sewakan barang yang jarang kamu pakai.</p>
+          <p className="text-lg font-semibold">Belum ada barang di daftar ini</p>
+          <p className="max-w-sm text-sm text-muted">Mulai sewakan barang atau periksa tab status lain.</p>
           <Button asChild variant="outline">
-            <Link href="/dashboard/store/products/new">Tambah barang pertamamu</Link>
+            <Link href="/dashboard/store/products/new">Tambah barang</Link>
           </Button>
         </div>
       ) : (
-        <ul className="grid gap-4 xs:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((product) => {
             const photo = product.images[0]?.path;
             const status = PRODUCT_STATUS[product.status] ?? { label: product.status, className: "bg-line/70 text-muted" };

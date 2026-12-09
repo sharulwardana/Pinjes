@@ -7,7 +7,7 @@ import { audit } from "../audit";
 import { AppError, UnauthorizedError } from "../errors";
 import { hit, isLimited, RATE_LIMITS, reset } from "../rate-limit";
 import { logger } from "../logger";
-import type { LoginInput, RegisterInput } from "@/features/auth/schemas";
+import type { LoginInput, ProfileInput, RegisterInput } from "@/features/auth/schemas";
 import { slugify } from "@/lib/utils";
 
 export const SESSION_TTL_DAYS = 30;
@@ -51,8 +51,6 @@ export async function uniqueStoreSlug(base: string) {
 }
 
 export async function registerUser(input: RegisterInput, meta: RequestMeta = {}) {
-  hit(`register:${meta.ip ?? "unknown"}`, RATE_LIMITS.register);
-
   const existing = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
   if (existing) {
     throw new AppError("Email ini sudah terdaftar. Silakan masuk.", 409, "EMAIL_TAKEN", {
@@ -64,30 +62,30 @@ export async function registerUser(input: RegisterInput, meta: RequestMeta = {})
   const roleKey: RoleKey = input.accountType === "owner" ? "STORE_OWNER" : "CUSTOMER";
   const passwordHash = await hashPassword(input.password);
 
-  const user = await db.$transaction(async (tx) => {
+  return await db.$transaction(async (tx) => {
     const created = await tx.user.create({
       data: { name: input.name, email: input.email, passwordHash, roleKey },
     });
+    let storeId: string | null = null;
     if (roleKey === "STORE_OWNER") {
       const storeName = `Toko ${input.name.split(" ")[0]}`;
-      await tx.store.create({
+      const store = await tx.store.create({
         data: { ownerId: created.id, name: storeName, slug: await uniqueStoreSlug(`${storeName}-${created.id.slice(-4)}`) },
+        select: { id: true },
       });
+      storeId = store.id;
     }
     await audit(
       { actorId: created.id, action: "auth.register", entityType: "user", entityId: created.id, metadata: { roleKey }, ipAddress: meta.ip },
       tx,
     );
-    return created;
+    return { ...created, storeId };
   });
-
-  return user;
 }
 
 export async function authenticate(input: LoginInput, meta: RequestMeta = {}) {
   const ip = meta.ip ?? "unknown";
   const failKey = `login-fail:${input.email}`;
-  hit(`login:${ip}`, RATE_LIMITS.login);
 
   if (isLimited(failKey, RATE_LIMITS.loginFailures)) {
     throw new AppError(
@@ -192,5 +190,28 @@ export async function revokeAllSessions(userId: string) {
 
 export function assertAuthenticated(user: SessionUser | null): asserts user is SessionUser {
   if (!user) throw new UnauthorizedError();
+}
+
+export async function updateUserProfile(userId: string, input: ProfileInput, meta: RequestMeta = {}) {
+  const phone = input.phone?.trim() || null;
+  const updated = await db.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: userId },
+      data: { name: input.name.trim(), phone },
+      select: { id: true, name: true, email: true, phone: true, roleKey: true },
+    });
+    await audit(
+      {
+        actorId: userId,
+        action: "user.profile_updated",
+        entityType: "user",
+        entityId: userId,
+        ipAddress: meta.ip,
+      },
+      tx,
+    );
+    return user;
+  });
+  return updated;
 }
 

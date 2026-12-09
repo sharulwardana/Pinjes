@@ -100,7 +100,7 @@ export async function saveUpload(file: unknown, kind: UploadKind, field = "file"
   };
 }
 
-const PATH_RE = /^([a-z-]+)\/([0-9a-f-]{36})\.(jpg|png|webp|pdf)$/;
+const PATH_RE = /^([a-z-]+)\/([0-9a-f-]{36}|seed-[a-z0-9-]+)\.(jpg|png|webp|pdf)$/;
 
 /** Resolve a stored relative path safely (no traversal). */
 export function resolveUploadPath(relative: string): { kind: UploadKind; abs: string; type: FileType } | null {

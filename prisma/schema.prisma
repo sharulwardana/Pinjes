@@ -8,8 +8,7 @@ generator client {
 }
 
 datasource db {
-  // For production switch to "postgresql" (see README → Production database).
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 enum RoleKey {

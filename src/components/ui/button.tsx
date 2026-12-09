@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default: "bg-ink text-canvas hover:bg-ink/85",
         brand: "bg-brand text-accent-foreground hover:bg-brand/90",
         signal: "bg-signal text-ink hover:brightness-95",
-        destructive: "bg-red-600 text-white hover:bg-red-700",
+        destructive: "bg-danger text-canvas hover:bg-danger/90",
         outline: "border border-line bg-surface text-ink hover:border-ink/30 hover:bg-canvas",
         secondary: "bg-brand-soft text-brand hover:bg-brand-soft/70",
         ghost: "text-ink hover:bg-ink/5",

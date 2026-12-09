@@ -1,14 +1,16 @@
 import { requireRole } from "@/server/session";
 import { db } from "@/server/db";
+import { expireOverdueBookings } from "@/server/services/bookings";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ProductImage } from "@/components/product-image";
 import { ConfirmPaymentBtn } from "@/components/confirm-payment-btn";
 import { RejectPaymentBtn } from "@/components/reject-payment-btn";
 import { StatusTransitionBtn } from "@/components/status-transition-btn";
 import { BOOKING_STATUS_META, type BookingStatus, type Tone } from "@/features/booking/status";
-import { formatDateTime, formatDateRange, formatRupiah } from "@/lib/format";
+import { formatDate, formatDateTime, formatDateRange, formatRupiah } from "@/lib/format";
 
 const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning" | "destructive" | "info"> = {
   neutral: "outline",
@@ -22,6 +24,8 @@ const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning"
 export default async function StoreOrderDetailPage({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireRole(["STORE_OWNER"]);
   const p = await params;
+
+  await expireOverdueBookings();
 
   const booking = await db.booking.findUnique({
     where: { code: p.code, store: { ownerId: user.id } },
@@ -40,7 +44,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
   const isPdf = latestProof?.filePath.toLowerCase().endsWith(".pdf");
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="max-w-5xl space-y-6">
       <div>
         <Link
           href="/dashboard/store/orders"
@@ -62,7 +66,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
       <div className="grid gap-6 md:grid-cols-2">
         {/* Kolom Kiri: Informasi Pelanggan & Sewa */}
         <div className="space-y-6">
-          <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm space-y-4">
+          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Informasi Pelanggan</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
@@ -79,7 +83,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               </div>
             </dl>
 
-            <h3 className="font-display text-base font-bold tracking-tight text-ink pt-4 border-t border-line">
+            <h3 className="border-t border-line pt-4 font-display text-base font-bold tracking-tight text-ink">
               Jadwal & Barang
             </h3>
             <div className="space-y-2 text-sm">
@@ -95,14 +99,17 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               </div>
             </div>
 
-            <div className="pt-4 border-t border-line">
-              <h4 className="text-xs font-semibold text-muted mb-2">Daftar Barang</h4>
+            <div className="border-t border-line pt-4">
+              <h4 className="mb-2 text-xs font-semibold text-muted">Daftar Barang</h4>
               <ul className="divide-y divide-line">
                 {booking.items.map((item) => (
-                  <li key={item.id} className="py-2 first:pt-0 last:pb-0 flex justify-between text-sm">
-                    <span className="font-medium text-ink">{item.productName}</span>
+                  <li key={item.id} className="flex justify-between py-2 text-sm first:pt-0 last:pb-0">
+                    <span className="font-medium text-ink">
+                      {item.productName}
+                      {item.quantity > 1 ? ` (${item.quantity} unit)` : ""}
+                    </span>
                     <span className="text-muted">
-                      {item.days}h x {formatRupiah(item.pricePerDay)}
+                      {item.days}h × {formatRupiah(item.pricePerDay)}
                     </span>
                   </li>
                 ))}
@@ -110,9 +117,9 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             </div>
 
             {booking.customerNote && (
-              <div className="pt-4 border-t border-line">
+              <div className="border-t border-line pt-4">
                 <h4 className="text-xs font-semibold text-muted">Catatan Pelanggan:</h4>
-                <p className="mt-1 text-sm text-ink bg-canvas p-3 rounded-2xl ring-1 ring-line">
+                <p className="mt-1 rounded-2xl bg-canvas p-3 text-sm text-ink ring-1 ring-line">
                   {booking.customerNote}
                 </p>
               </div>
@@ -122,7 +129,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
         {/* Kolom Kanan: Status & Verifikasi Pembayaran */}
         <div className="space-y-6">
-          <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm space-y-4">
+          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Tindakan Pesanan</h2>
 
             {status === "PENDING_PAYMENT" && (
@@ -146,7 +153,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             {status === "PAYMENT_SUBMITTED" && latestProof && (
               <div className="space-y-4">
                 <div className="rounded-2xl bg-signal/20 p-4 text-sm text-ink ring-1 ring-signal/50">
-                  <p className="font-semibold">Bukti transfer baru diunggah!</p>
+                  <p className="font-semibold">Bukti pembayaran baru diunggah!</p>
                   <p className="mt-0.5 text-xs text-muted">Periksa kesesuaian dana di rekening atau mutasi QRIS Anda.</p>
                 </div>
 
@@ -155,19 +162,24 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                     href={`/api/files/${latestProof.filePath}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-2 rounded-2xl bg-canvas p-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-surface transition"
+                    className="flex items-center gap-2 rounded-2xl bg-canvas p-4 text-sm font-semibold text-ink ring-1 ring-line transition hover:bg-surface"
                   >
                     <FileText className="size-5 text-brand" />
-                    Buka Bukti Transfer (Dokumen PDF)
+                    Buka Bukti Pembayaran (Dokumen PDF)
                   </a>
                 ) : (
-                  <div className="overflow-hidden rounded-2xl border border-line bg-canvas w-full max-w-sm">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/files/${latestProof.filePath}`} alt="Bukti Transfer" className="w-full h-auto" />
+                  <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-canvas">
+                    <ProductImage path={latestProof.filePath} alt="Bukti Transfer" className="h-auto w-full" />
                   </div>
                 )}
 
-                <dl className="rounded-2xl bg-canvas p-4 text-sm space-y-1.5 ring-1 ring-line">
+                <dl className="space-y-1.5 rounded-2xl bg-canvas p-4 text-sm ring-1 ring-line">
+                  <div className="flex justify-between">
+                    <dt className="text-muted">Metode</dt>
+                    <dd className="font-semibold text-ink">
+                      {booking.payment?.method === "QRIS" ? "QRIS" : "Transfer Bank"}
+                    </dd>
+                  </div>
                   <div className="flex justify-between">
                     <dt className="text-muted">Nama Pengirim</dt>
                     <dd className="font-semibold text-ink">{latestProof.senderName || "-"}</dd>
@@ -177,7 +189,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                     <dd className="font-display text-base font-bold text-ink">{formatRupiah(booking.total)}</dd>
                   </div>
                   {booking.payment && booking.payment.proofs.length > 1 && (
-                    <p className="text-xs text-muted pt-2 border-t border-line">
+                    <p className="border-t border-line pt-2 text-xs text-muted">
                       Unggahan ke-{booking.payment.proofs.length} dari pelanggan.
                     </p>
                   )}
@@ -211,7 +223,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             {status === "RENTED" && (
               <div className="space-y-4">
                 <div className="rounded-2xl bg-purple-50 p-4 text-sm text-purple-900 ring-1 ring-purple-200">
-                  Barang sedang disewa oleh pelanggan hingga {formatDateTime(booking.endDate)}.
+                  Barang sedang disewa oleh pelanggan hingga {formatDate(booking.endDate)}.
                 </div>
                 <StatusTransitionBtn bookingId={booking.id} nextStatus="RETURNED" label="Barang Sudah Dikembalikan" />
               </div>

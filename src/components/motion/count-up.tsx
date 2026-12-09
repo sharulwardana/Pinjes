@@ -1,13 +1,14 @@
 "use client";
 
-import { animate, useInView, useReducedMotion } from "motion/react";
+import { animate, useInView } from "motion/react";
 import { useEffect, useRef } from "react";
+import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 
 /** Angka yang berhitung naik saat terlihat di layar. */
 export function CountUp({ value, className }: { value: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
 
   const hasAnimated = useRef(false);
 

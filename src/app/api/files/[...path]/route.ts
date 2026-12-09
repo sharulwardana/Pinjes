@@ -5,9 +5,8 @@ import { NextResponse } from "next/server";
 
 const notFound = () => new NextResponse("Not Found", { status: 404 });
 
-export const GET = route({}, async ({ params, user }) => {
-  const p = await params;
-  const rawPath = p.path;
+export const GET = route<{ path?: string[] | string }>({}, async ({ params, user }) => {
+  const rawPath = params.path;
   const relativePath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
 
   if (!relativePath) return notFound();

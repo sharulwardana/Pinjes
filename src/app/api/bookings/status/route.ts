@@ -1,6 +1,8 @@
 import { route, readJson, ok } from "@/server/api";
+import { audit } from "@/server/audit";
 import { AppError } from "@/server/errors";
-import { db } from "@/server/db";
+import { db, TX_OPTIONS } from "@/server/db";
+import { sendWhatsApp } from "@/server/notifications";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import {
@@ -18,19 +20,23 @@ const updateStatusSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
-export const POST = route({ auth: true }, async ({ req, user }) => {
+export const POST = route({ auth: true }, async ({ req, user, meta }) => {
   const { bookingId, status, reason } = await readJson(req, updateStatusSchema);
 
-  return await db.$transaction(async (tx) => {
+  const sideEffect = await db.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { id: bookingId },
-      include: { store: { select: { ownerId: true } } },
+      include: {
+        store: { select: { ownerId: true, whatsapp: true } },
+        customer: { select: { phone: true } },
+        items: { select: { productId: true, quantity: true } },
+      },
     });
 
     if (!booking) throw new AppError("Pesanan tidak ditemukan.", 404);
 
-    const isStoreOwner = booking.store.ownerId === user!.id;
-    const isCustomer = booking.customerId === user!.id;
+    const isStoreOwner = booking.store.ownerId === user.id;
+    const isCustomer = booking.customerId === user.id;
     if (!isStoreOwner && !isCustomer) throw new AppError("Akses ditolak.", 403);
 
     const from = booking.status as BookingStatus;
@@ -60,7 +66,7 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
     if (status === "COMPLETED") data.completedAt = now;
     if (status === "CANCELLED") {
       data.cancelledAt = now;
-      data.cancelledById = user!.id;
+      data.cancelledById = user.id;
       data.cancelReason = reason || null;
     }
 
@@ -71,6 +77,16 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
     });
     if (result.count === 0) {
       throw new AppError("Status pesanan baru saja berubah. Muat ulang halaman.", 409);
+    }
+
+    // Saat pesanan selesai, tambahkan counter rentalCount produk terkait.
+    if (status === "COMPLETED") {
+      for (const item of booking.items) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { rentalCount: { increment: item.quantity } },
+        });
+      }
     }
 
     // Jika pesanan yang sudah dikonfirmasi dibatalkan sebelum barang disewa,
@@ -105,15 +121,17 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
       });
     }
 
-    await tx.auditLog.create({
-      data: {
-        actorId: user!.id,
+    await audit(
+      {
+        actorId: user.id,
         action: "BOOKING_STATUS_CHANGED",
         entityType: "Booking",
         entityId: booking.id,
-        metadata: JSON.stringify({ from, to: status, reason: reason || null }),
+        metadata: { from, to: status, reason: reason || null },
+        ipAddress: meta.ip,
       },
-    });
+      tx,
+    );
 
     // Beri tahu pihak yang lain.
     const label = BOOKING_STATUS_META[status].label;
@@ -127,18 +145,30 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
           href: `/orders/${booking.code}`,
         },
       });
-    } else {
-      await tx.notification.create({
-        data: {
-          userId: booking.store.ownerId,
-          type: "BOOKING_STATUS",
-          title: `Pesanan ${booking.code}: ${label}`,
-          body: "Pelanggan membatalkan pesanan ini.",
-          href: `/dashboard/store/orders/${booking.code}`,
-        },
-      });
+      return {
+        phone: booking.customer?.phone ?? null,
+        msg: `Update pesanan ${booking.code}: ${label}. ${BOOKING_STATUS_META[status].description}`,
+      };
     }
 
-    return ok({}, "Status pesanan berhasil diperbarui.");
-  });
+    await tx.notification.create({
+      data: {
+        userId: booking.store.ownerId,
+        type: "BOOKING_STATUS",
+        title: `Pesanan ${booking.code}: ${label}`,
+        body: "Pelanggan membatalkan pesanan ini.",
+        href: `/dashboard/store/orders/${booking.code}`,
+      },
+    });
+    return {
+      phone: booking.store.whatsapp || null,
+      msg: `Pesanan #${booking.code} dibatalkan oleh pelanggan.`,
+    };
+  }, TX_OPTIONS);
+
+  if (sideEffect.phone) {
+    sendWhatsApp(sideEffect.phone, sideEffect.msg).catch(() => {});
+  }
+
+  return ok({}, "Status pesanan berhasil diperbarui.");
 });

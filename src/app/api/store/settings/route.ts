@@ -1,17 +1,11 @@
 import { route, readJson, ok } from "@/server/api";
+import { audit } from "@/server/audit";
 import { AppError } from "@/server/errors";
-import { db } from "@/server/db";
+import { db, TX_OPTIONS } from "@/server/db";
 import { ownStoreId } from "@/server/policies";
-import { deleteUpload, resolveUploadPath } from "@/server/uploads";
+import { toWhatsAppNumber } from "@/lib/utils";
+import { deleteUpload, readUpload, resolveUploadPath } from "@/server/uploads";
 import { z } from "zod";
-
-/** 0812..., 812..., 62812... -> 62812... */
-function normalizeWhatsapp(raw: string) {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.startsWith("62")) return digits;
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  return `62${digits}`;
-}
 
 const maskAccount = (n: string | null | undefined) => (n ? `****${n.slice(-4)}` : null);
 
@@ -44,8 +38,10 @@ const storeSettingsSchema = z
       .transform((v) => (v ?? "").replace(/[\s-]/g, ""))
       .refine((v) => v === "" || /^\d{5,20}$/.test(v), "Nomor rekening harus 5-20 angka."),
     bankAccountName: z.string().trim().max(80).optional(),
-    // undefined = tidak berubah, null = hapus QRIS, string = path baru
+    // undefined = tidak berubah, null = hapus, string = path baru
     qrisImagePath: z.string().nullable().optional(),
+    logoPath: z.string().nullable().optional(),
+    coverPath: z.string().nullable().optional(),
   })
   .superRefine((v, ctx) => {
     if ((v.latitude == null) !== (v.longitude == null)) {
@@ -59,28 +55,57 @@ const storeSettingsSchema = z
     }
   });
 
-export const POST = route({ auth: true }, async ({ req, user }) => {
+async function assertStoreAssetPath(
+  newPath: string | null | undefined,
+  currentPath: string | null,
+  expectedKind: "qris" | "store-logo" | "store-cover",
+  storeId: string,
+  fieldLabel: string,
+) {
+  const changed = newPath !== undefined && newPath !== currentPath;
+  if (!changed || !newPath) return changed;
+
+  if (resolveUploadPath(newPath)?.kind !== expectedKind) {
+    throw new AppError(`File ${fieldLabel} tidak valid.`, 400);
+  }
+  const stored = await readUpload(newPath);
+  if (!stored) {
+    throw new AppError(`File ${fieldLabel} tidak ditemukan di server.`, 400);
+  }
+
+  const whereField =
+    expectedKind === "qris" ? "qrisImagePath" : expectedKind === "store-logo" ? "logoPath" : "coverPath";
+  const usedByOther = await db.store.findFirst({
+    where: { [whereField]: newPath, NOT: { id: storeId } },
+    select: { id: true },
+  });
+  if (usedByOther) throw new AppError(`File ${fieldLabel} tidak valid.`, 400);
+
+  return true;
+}
+
+export const POST = route({ auth: true }, async ({ req, user, meta }) => {
   const storeId = ownStoreId(user);
   const input = await readJson(req, storeSettingsSchema);
 
   const current = await db.store.findUnique({
     where: { id: storeId },
-    select: { bankAccountNumber: true, qrisImagePath: true, ownerId: true },
+    select: {
+      bankAccountNumber: true,
+      qrisImagePath: true,
+      logoPath: true,
+      coverPath: true,
+      city: true,
+      ownerId: true,
+    },
   });
   if (!current) throw new AppError("Toko tidak ditemukan.", 404);
 
-  // Validasi path QRIS baru
-  const qrisChanged = input.qrisImagePath !== undefined && input.qrisImagePath !== current.qrisImagePath;
-  if (qrisChanged && input.qrisImagePath) {
-    if (resolveUploadPath(input.qrisImagePath)?.kind !== "qris") {
-      throw new AppError("File QRIS tidak valid.", 400);
-    }
-    const usedByOther = await db.store.findFirst({
-      where: { qrisImagePath: input.qrisImagePath, NOT: { id: storeId } },
-      select: { id: true },
-    });
-    if (usedByOther) throw new AppError("File QRIS tidak valid.", 400);
-  }
+  const [qrisChanged, logoChanged, coverChanged] = await Promise.all([
+    assertStoreAssetPath(input.qrisImagePath, current.qrisImagePath, "qris", storeId, "QRIS"),
+    assertStoreAssetPath(input.logoPath, current.logoPath, "store-logo", storeId, "logo toko"),
+    assertStoreAssetPath(input.coverPath, current.coverPath, "store-cover", storeId, "sampul toko"),
+  ]);
 
   const newAccount = input.bankAccountNumber || null;
   const accountChanged = (current.bankAccountNumber ?? null) !== newAccount;
@@ -95,7 +120,7 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
         city: input.city,
         address: input.address ?? "",
         phone: input.phone ?? "",
-        whatsapp: input.whatsapp ? normalizeWhatsapp(input.whatsapp) : "",
+        whatsapp: input.whatsapp ? toWhatsAppNumber(input.whatsapp) : "",
         openingHours: input.openingHours || null,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,
@@ -103,23 +128,34 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
         bankAccountNumber: newAccount,
         bankAccountName: newAccount ? input.bankAccountName || null : null,
         ...(input.qrisImagePath !== undefined ? { qrisImagePath: input.qrisImagePath } : {}),
+        ...(input.logoPath !== undefined ? { logoPath: input.logoPath } : {}),
+        ...(input.coverPath !== undefined ? { coverPath: input.coverPath } : {}),
       },
     });
 
+    if (input.city !== current.city) {
+      await tx.product.updateMany({
+        where: { storeId },
+        data: { city: input.city },
+      });
+    }
+
     if (accountChanged || qrisChanged) {
-      await tx.auditLog.create({
-        data: {
+      await audit(
+        {
           actorId: user.id,
           action: "STORE_PAYMENT_INFO_CHANGED",
           entityType: "Store",
           entityId: storeId,
-          metadata: JSON.stringify({
+          metadata: {
             accountFrom: maskAccount(current.bankAccountNumber),
             accountTo: maskAccount(newAccount),
             qrisChanged,
-          }),
+          },
+          ipAddress: meta.ip,
         },
-      });
+        tx,
+      );
       await tx.notification.create({
         data: {
           userId: current.ownerId,
@@ -130,12 +166,12 @@ export const POST = route({ auth: true }, async ({ req, user }) => {
         },
       });
     }
-  });
+  }, TX_OPTIONS);
 
-  // Hapus file QRIS lama dari disk setelah database berhasil diperbarui.
-  if (qrisChanged && current.qrisImagePath) {
-    await deleteUpload(current.qrisImagePath);
-  }
+  // Hapus file lama dari disk setelah database berhasil diperbarui.
+  if (qrisChanged && current.qrisImagePath) await deleteUpload(current.qrisImagePath).catch(() => {});
+  if (logoChanged && current.logoPath) await deleteUpload(current.logoPath).catch(() => {});
+  if (coverChanged && current.coverPath) await deleteUpload(current.coverPath).catch(() => {});
 
-  return ok({ message: "Pengaturan berhasil disimpan." }, "Pengaturan berhasil disimpan.");
+  return ok({}, "Pengaturan berhasil disimpan.");
 });

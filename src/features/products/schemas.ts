@@ -10,20 +10,25 @@ export const PRODUCT_CATEGORIES = [
   "lainnya",
 ] as const;
 
-export const createProductSchema = z.object({
-  name: z.string().trim().min(3, "Nama barang minimal 3 karakter.").max(100),
-  description: z.string().trim().min(10, "Deskripsi minimal 10 karakter.").max(2000),
-  category: z.enum(PRODUCT_CATEGORIES, { error: "Pilih kategori." }),
-  pricePerDay: z.coerce.number().int().min(1000, "Harga sewa minimal Rp 1.000 / hari."),
-  deposit: z.coerce.number().int().min(0, "Deposit tidak boleh negatif."),
-  stock: z.coerce.number().int().min(1, "Stok minimal 1."),
-  minRentalDays: z.coerce.number().int().min(1, "Minimal sewa minimal 1 hari.").default(1),
-  maxRentalDays: z.coerce.number().int().min(1, "Maksimal sewa minimal 1 hari.").default(30),
-  rentalTerms: z.string().trim().max(2000, "Syarat sewa maksimal 2000 karakter.").optional().default(""),
-  // The first array element is the primary photo
-  photos: z.array(z.string()).min(1, "Unggah minimal 1 foto barang.").max(5, "Maksimal 5 foto."),
-  status: z.enum(["ACTIVE", "DRAFT", "INACTIVE"]).default("ACTIVE"),
-});
+export const createProductSchema = z
+  .object({
+    name: z.string().trim().min(3, "Nama barang minimal 3 karakter.").max(100),
+    description: z.string().trim().min(10, "Deskripsi minimal 10 karakter.").max(2000),
+    category: z.enum(PRODUCT_CATEGORIES, { error: "Pilih kategori." }),
+    pricePerDay: z.coerce.number().int().min(1000, "Harga sewa minimal Rp 1.000 / hari."),
+    deposit: z.coerce.number().int().min(0, "Deposit tidak boleh negatif."),
+    stock: z.coerce.number().int().min(1, "Stok minimal 1."),
+    minRentalDays: z.coerce.number().int().min(1, "Minimal sewa minimal 1 hari.").default(1),
+    maxRentalDays: z.coerce.number().int().min(1, "Maksimal sewa minimal 1 hari.").default(30),
+    rentalTerms: z.string().trim().max(2000, "Syarat sewa maksimal 2000 karakter.").optional().default(""),
+    // The first array element is the primary photo
+    photos: z.array(z.string()).min(1, "Unggah minimal 1 foto barang.").max(5, "Maksimal 5 foto."),
+    status: z.enum(["ACTIVE", "DRAFT", "INACTIVE"]).default("ACTIVE"),
+  })
+  .refine((v) => v.maxRentalDays >= v.minRentalDays, {
+    message: "Maksimal hari sewa harus sama dengan atau lebih besar dari minimal hari sewa.",
+    path: ["maxRentalDays"],
+  });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
@@ -32,6 +37,7 @@ export type UpdateProductInput = CreateProductInput;
 
 export const searchSchema = z.object({
   q: z.string().trim().optional(),
+  city: z.string().trim().max(80).optional(),
   category: z.enum(PRODUCT_CATEGORIES).optional(),
   minPrice: z.coerce.number().int().min(0).optional(),
   maxPrice: z.coerce.number().int().min(0).optional(),

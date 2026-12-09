@@ -7,10 +7,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createProductSchema, type CreateProductInput, PRODUCT_CATEGORIES } from "@/features/products/schemas";
 import { useCreateProduct, useUploadProductImage } from "@/features/products/hooks";
+import { ACCEPT_IMAGES } from "@/lib/files";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ProductImage } from "@/components/product-image";
 
 export default function NewProductPage() {
   const createMut = useCreateProduct();
@@ -28,6 +30,7 @@ export default function NewProductPage() {
       status: "ACTIVE",
       photos: [],
       stock: 1,
+      deposit: 0,
       minRentalDays: 1,
       maxRentalDays: 30,
       rentalTerms: "",
@@ -57,8 +60,8 @@ export default function NewProductPage() {
     setValue("photos", newPhotos, { shouldValidate: true });
   };
 
-  const onSubmit = (data: any) => {
-    createMut.mutate(data as CreateProductInput);
+  const onSubmit = (data: CreateProductInput) => {
+    createMut.mutate(data);
   };
 
   return (
@@ -89,25 +92,40 @@ export default function NewProductPage() {
             {...register("name")}
             disabled={createMut.isPending}
           />
-          {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
+          {errors.name && <p className="text-xs text-red-600">{errors.name.message as string}</p>}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="category">Kategori</Label>
-          <select
-            id="category"
-            className="flex h-11 w-full rounded-full border border-line bg-canvas px-4 py-2 text-sm text-ink capitalize transition focus:border-ink focus:outline-none"
-            {...register("category")}
-            disabled={createMut.isPending}
-          >
-            <option value="">-- Pilih Kategori --</option>
-            {PRODUCT_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          {errors.category && <p className="text-xs text-red-600">{errors.category.message}</p>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="category">Kategori</Label>
+            <select
+              id="category"
+              className="flex h-11 w-full rounded-full border border-line bg-canvas px-4 py-2 text-sm capitalize text-ink transition focus:border-ink focus:outline-none"
+              {...register("category")}
+              disabled={createMut.isPending}
+            >
+              <option value="">-- Pilih Kategori --</option>
+              {PRODUCT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            {errors.category && <p className="text-xs text-red-600">{errors.category.message as string}</p>}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="status">Status Tampil</Label>
+            <select
+              id="status"
+              className="flex h-11 w-full rounded-full border border-line bg-canvas px-4 py-2 text-sm text-ink transition focus:border-ink focus:outline-none"
+              {...register("status")}
+              disabled={createMut.isPending}
+            >
+              <option value="ACTIVE">Aktif (Langsung tampil)</option>
+              <option value="DRAFT">Draf (Disembunyikan)</option>
+            </select>
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -120,7 +138,7 @@ export default function NewProductPage() {
             {...register("description")}
             disabled={createMut.isPending}
           />
-          {errors.description && <p className="text-xs text-red-600">{errors.description.message}</p>}
+          {errors.description && <p className="text-xs text-red-600">{errors.description.message as string}</p>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -133,7 +151,7 @@ export default function NewProductPage() {
               {...register("pricePerDay")}
               disabled={createMut.isPending}
             />
-            {errors.pricePerDay && <p className="text-xs text-red-600">{errors.pricePerDay.message}</p>}
+            {errors.pricePerDay && <p className="text-xs text-red-600">{errors.pricePerDay.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -145,7 +163,7 @@ export default function NewProductPage() {
               {...register("deposit")}
               disabled={createMut.isPending}
             />
-            {errors.deposit && <p className="text-xs text-red-600">{errors.deposit.message}</p>}
+            {errors.deposit && <p className="text-xs text-red-600">{errors.deposit.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -157,7 +175,7 @@ export default function NewProductPage() {
               {...register("stock")}
               disabled={createMut.isPending}
             />
-            {errors.stock && <p className="text-xs text-red-600">{errors.stock.message}</p>}
+            {errors.stock && <p className="text-xs text-red-600">{errors.stock.message as string}</p>}
           </div>
         </div>
 
@@ -172,7 +190,7 @@ export default function NewProductPage() {
               {...register("minRentalDays")}
               disabled={createMut.isPending}
             />
-            {errors.minRentalDays && <p className="text-xs text-red-600">{errors.minRentalDays.message}</p>}
+            {errors.minRentalDays && <p className="text-xs text-red-600">{errors.minRentalDays.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -185,7 +203,7 @@ export default function NewProductPage() {
               {...register("maxRentalDays")}
               disabled={createMut.isPending}
             />
-            {errors.maxRentalDays && <p className="text-xs text-red-600">{errors.maxRentalDays.message}</p>}
+            {errors.maxRentalDays && <p className="text-xs text-red-600">{errors.maxRentalDays.message as string}</p>}
           </div>
         </div>
 
@@ -199,7 +217,7 @@ export default function NewProductPage() {
             {...register("rentalTerms")}
             disabled={createMut.isPending}
           />
-          {errors.rentalTerms && <p className="text-xs text-red-600">{errors.rentalTerms.message}</p>}
+          {errors.rentalTerms && <p className="text-xs text-red-600">{errors.rentalTerms.message as string}</p>}
         </div>
 
         <div className="space-y-3 border-t border-line pt-6">
@@ -214,8 +232,7 @@ export default function NewProductPage() {
                 key={photo}
                 className="group relative size-24 overflow-hidden rounded-2xl border border-line bg-canvas shadow-xs"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/files/${photo}`} alt="" className="size-full object-cover" />
+                <ProductImage path={photo} alt="" className="size-full object-cover" />
                 <button
                   type="button"
                   aria-label="Hapus foto"
@@ -233,7 +250,7 @@ export default function NewProductPage() {
                 <span className="text-[0.6875rem] font-semibold">Upload</span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={ACCEPT_IMAGES}
                   className="hidden"
                   onChange={handleUpload}
                   disabled={uploadMut.isPending || createMut.isPending}
@@ -241,7 +258,7 @@ export default function NewProductPage() {
               </label>
             )}
           </div>
-          {errors.photos && <p className="text-xs text-red-600">{errors.photos.message}</p>}
+          {errors.photos && <p className="text-xs text-red-600">{errors.photos.message as string}</p>}
         </div>
 
         <div className="border-t border-line pt-6">

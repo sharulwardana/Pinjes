@@ -68,9 +68,10 @@ function Stat({
       </div>
       <div>
         <p className={cn("text-sm font-semibold", highlight ? "text-accent-foreground/80" : "text-muted")}>{label}</p>
-        <p className="mt-1 font-display text-4xl font-bold tracking-tight tabular-nums">{children}</p>
+        <p className="mt-1 truncate font-display text-2xl font-bold tracking-tight tabular-nums xs:text-3xl lg:text-4xl">{children}</p>
         <p className={cn("mt-2 text-xs leading-relaxed", highlight ? "text-accent-foreground/70" : "text-muted")}>{hint}</p>
       </div>
+
     </div>
   );
   return href ? (

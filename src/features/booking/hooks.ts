@@ -2,24 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { CreateBookingInput } from "./schemas";
-
-async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers),
-    },
-  });
-  const json = await res.json();
-  if (!res.ok) {
-    const err = new Error(json.message || "Terjadi kesalahan") as any;
-    err.info = json;
-    err.status = res.status;
-    throw err;
-  }
-  return json.data;
-}
+import { errorMessage, fetchApi } from "@/lib/client-api";
 
 export function useCreateBooking() {
   const router = useRouter();
@@ -36,8 +19,8 @@ export function useCreateBooking() {
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       router.push(`/orders/${data.code}`);
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal membuat pesanan");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal membuat pesanan"));
     },
   });
 }
@@ -47,7 +30,12 @@ export function useUploadPayment() {
   const router = useRouter();
 
   return useMutation({
-    mutationFn: async (data: { bookingId: string; file: File; senderName: string }) => {
+    mutationFn: async (data: {
+      bookingId: string;
+      file: File;
+      senderName: string;
+      method?: "BANK_TRANSFER" | "QRIS";
+    }) => {
       // 1. Upload file
       const fd = new FormData();
       fd.append("kind", "payment-proof");
@@ -58,7 +46,7 @@ export function useUploadPayment() {
         body: fd,
       });
       const upJson = await upRes.json();
-      if (!upRes.ok) throw new Error(upJson.message || "Gagal upload gambar");
+      if (!upRes.ok) throw new Error(upJson.message || "Gagal upload bukti pembayaran");
 
       // 2. Hubungkan ke pesanan
       return fetchApi("/api/bookings/payment", {
@@ -67,16 +55,17 @@ export function useUploadPayment() {
           bookingId: data.bookingId,
           fileId: upJson.data.path,
           senderName: data.senderName,
+          method: data.method ?? "BANK_TRANSFER",
         }),
       });
     },
     onSuccess: () => {
-      toast.success("Bukti transfer berhasil diunggah!");
+      toast.success("Bukti pembayaran berhasil diunggah!");
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       router.refresh();
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal mengunggah bukti transfer");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal mengunggah bukti pembayaran"));
     },
   });
 }
@@ -96,8 +85,8 @@ export function useConfirmPayment() {
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       router.refresh();
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal konfirmasi");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal konfirmasi"));
     },
   });
 }
@@ -107,23 +96,18 @@ export function useUpdateBookingStatus() {
   const router = useRouter();
 
   return useMutation({
-    mutationFn: async ({ bookingId, status }: { bookingId: string, status: string }) => {
-      const res = await fetch("/api/bookings/status", {
+    mutationFn: ({ bookingId, status }: { bookingId: string; status: string }) =>
+      fetchApi("/api/bookings/status", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookingId, status }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message);
-      return json.data;
-    },
+      }),
     onSuccess: () => {
       toast.success("Status pesanan berhasil diperbarui.");
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       router.refresh();
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Gagal memperbarui status.");
-    }
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal memperbarui status."));
+    },
   });
 }

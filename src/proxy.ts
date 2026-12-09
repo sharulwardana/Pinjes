@@ -16,6 +16,11 @@ export function proxy() {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
 
+  // HSTS hanya di production, saat aplikasi memang diakses melalui HTTPS.
+  if (process.env.NODE_ENV === "production") {
+    response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+
   // 'unsafe-eval' hanya dibutuhkan oleh React/Next saat development (HMR, source map).
   const scriptSrc =
     process.env.NODE_ENV === "production"
@@ -31,7 +36,7 @@ export function proxy() {
       "img-src 'self' blob: data: https:",
       "font-src 'self'",
       "frame-src 'self' https://www.openstreetmap.org",
-      "connect-src 'self' https://*.tile.openstreetmap.org https://nominatim.openstreetmap.org",
+      "connect-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
