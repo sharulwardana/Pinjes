@@ -57,6 +57,8 @@ export function useLogin() {
     onSuccess: (data, variables) => {
       toast.success("Berhasil masuk");
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      router.refresh();
 
       const next = variables?.next;
       if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
@@ -87,6 +89,8 @@ export function useRegister() {
     onSuccess: (data, variables) => {
       toast.success("Pendaftaran berhasil");
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      router.refresh();
 
       const next = variables?.next;
       if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
@@ -111,8 +115,9 @@ export function useLogout() {
     mutationFn: () => fetchApi("/api/auth/logout", { method: "POST" }),
     onSuccess: () => {
       toast.success("Berhasil keluar");
-      queryClient.setQueryData(["auth", "me"], null);
+      queryClient.clear();
       router.push("/login");
+      router.refresh();
     },
     onError: (err: unknown) => {
       toast.error(errorMessage(err, "Gagal keluar"));

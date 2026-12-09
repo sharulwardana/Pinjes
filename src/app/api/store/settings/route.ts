@@ -91,6 +91,7 @@ export const POST = route({ auth: true }, async ({ req, user, meta }) => {
   const current = await db.store.findUnique({
     where: { id: storeId },
     select: {
+      status: true,
       bankAccountNumber: true,
       qrisImagePath: true,
       logoPath: true,
@@ -100,6 +101,24 @@ export const POST = route({ auth: true }, async ({ req, user, meta }) => {
     },
   });
   if (!current) throw new AppError("Toko tidak ditemukan.", 404);
+
+  const resultingQris = input.qrisImagePath !== undefined ? input.qrisImagePath : current.qrisImagePath;
+  const resultingBank = input.bankAccountNumber || null;
+  if (current.status === "ACTIVE") {
+    if (!input.address?.trim()) {
+      throw new AppError("Alamat lengkap wajib diisi saat toko aktif.", 400, "VALIDATION", {
+        address: ["Alamat lengkap wajib diisi."],
+      });
+    }
+    if (!input.whatsapp?.trim()) {
+      throw new AppError("Nomor WhatsApp wajib diisi saat toko aktif.", 400, "VALIDATION", {
+        whatsapp: ["Nomor WhatsApp wajib diisi."],
+      });
+    }
+    if (!resultingBank && !resultingQris) {
+      throw new AppError("Toko aktif harus tetap memiliki rekening bank atau QRIS.", 400);
+    }
+  }
 
   const [qrisChanged, logoChanged, coverChanged] = await Promise.all([
     assertStoreAssetPath(input.qrisImagePath, current.qrisImagePath, "qris", storeId, "QRIS"),

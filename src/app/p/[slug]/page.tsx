@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, Clock, ExternalLink, Info, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock, Info, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
 import { getProductBySlug } from "@/server/services/products";
 import { getCurrentUser } from "@/server/session";
 import { env } from "@/server/env";
+import { fileUrl } from "@/lib/files";
 import { formatRupiah, formatTimestampDate } from "@/lib/format";
 import { initials, whatsappUrl } from "@/lib/utils";
 import { BookingForm } from "@/components/booking-form";
@@ -14,16 +15,22 @@ import { ProductImage } from "@/components/product-image";
 import { Reveal } from "@/components/motion/reveal";
 import { ShareButton } from "@/components/share-button";
 import { FavoriteButton } from "@/components/favorite-button";
+import { MapView } from "@/components/maps/map-view";
+import { GoogleMapsLink } from "@/components/maps/google-maps-link";
 import { isProductFavorited } from "@/server/services/favorites";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ start?: string; end?: string; qty?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) return { title: "Barang tidak ditemukan | PinjeS" };
 
-  const image = product.photos[0] ? `${env.appUrl}/api/files/${product.photos[0]}` : undefined;
+  const relOrCdn = fileUrl(product.photos[0]);
+  const image = relOrCdn ? (relOrCdn.startsWith("http") ? relOrCdn : `${env.appUrl}${relOrCdn}`) : undefined;
   return {
     title: `${product.name} | PinjeS`,
     description: product.description.slice(0, 155),
@@ -35,8 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ProductDetailPage({ params }: Props) {
-  const { slug } = await params;
+export default async function ProductDetailPage({ params, searchParams }: Props) {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const viewer = await getCurrentUser();
   const product = await getProductBySlug(slug, viewer);
 
@@ -54,13 +61,6 @@ export default async function ProductDetailPage({ params }: Props) {
     : null;
 
   const hasCoords = store.latitude != null && store.longitude != null;
-  const delta = 0.008;
-  const mapUrl = hasCoords
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${store.longitude! - delta},${store.latitude! - delta},${store.longitude! + delta},${store.latitude! + delta}&layer=mapnik&marker=${store.latitude},${store.longitude}`
-    : null;
-  const osmDirections = hasCoords
-    ? `https://www.openstreetmap.org/?mlat=${store.latitude}&mlon=${store.longitude}#map=16/${store.latitude}/${store.longitude}`
-    : null;
 
   const unavailableReason = !product.hasPaymentSetup
     ? "Toko ini belum melengkapi metode pembayaran (rekening bank atau QRIS)."
@@ -97,7 +97,7 @@ export default async function ProductDetailPage({ params }: Props) {
       };
 
   return (
-    <div className="pb-8 pt-4 md:pt-8">
+    <div className="pb-24 pt-4 md:pt-8 lg:pb-12">
       {jsonLd && (
         <script
           type="application/ld+json"
@@ -268,28 +268,19 @@ export default async function ProductDetailPage({ params }: Props) {
                   </p>
                 )}
 
-                {mapUrl && (
-                  <div className="mt-5 space-y-2 border-t border-line pt-5">
-                    <div className="flex items-center justify-between gap-2">
+                {hasCoords && (
+                  <div className="mt-5 space-y-2.5 border-t border-line pt-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-ink">Peta lokasi pengambilan</span>
-                      {osmDirections && (
-                        <a
-                          href={osmDirections}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-                        >
-                          Buka peta penuh
-                          <ExternalLink className="size-3" aria-hidden />
-                        </a>
-                      )}
+                      <GoogleMapsLink lat={store.latitude!} lng={store.longitude!} />
                     </div>
-                    <div className="h-56 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
-                      <iframe
+                    <div className="h-60 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
+                      <MapView
+                        mode="view"
+                        lat={store.latitude!}
+                        lng={store.longitude!}
                         title={`Lokasi ${store.name}`}
-                        src={mapUrl}
-                        className="size-full border-0"
-                        loading="lazy"
+                        className="size-full"
                       />
                     </div>
                   </div>
@@ -383,6 +374,11 @@ export default async function ProductDetailPage({ params }: Props) {
                     maxRentalDays={product.maxRentalDays}
                     canAcceptOrders={product.canAcceptOrders}
                     unavailableReason={unavailableReason}
+                    isOwnStore={product.isOwnStore}
+                    viewerIsAdmin={product.viewerIsAdmin}
+                    initialStart={sp.start}
+                    initialEnd={sp.end}
+                    initialQty={sp.qty ? Number.parseInt(sp.qty, 10) || 1 : 1}
                   />
                 </BookingPanel>
               )}

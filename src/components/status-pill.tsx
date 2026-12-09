@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 const TONE_CLASS: Record<Tone, string> = {
   neutral: "bg-line/70 text-muted",
   accent: "bg-brand-soft text-brand",
-  success: "bg-emerald-100 text-emerald-800",
-  warning: "bg-amber-100 text-amber-900",
-  danger: "bg-red-100 text-red-800",
-  info: "bg-sky-100 text-sky-800",
+  success: "bg-success/12 text-success",
+  warning: "bg-warning/20 text-ink ring-1 ring-inset ring-warning/35",
+  danger: "bg-danger/12 text-danger",
+  info: "bg-info/12 text-info",
 };
 
 /** Label status pesanan dengan warna sesuai tone di state machine. */

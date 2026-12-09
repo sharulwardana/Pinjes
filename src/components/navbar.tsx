@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Heart, Menu, Search, User, X } from "lucide-react";
+import { ArrowUpRight, Heart, Menu, ReceiptText, Search, User, X } from "lucide-react";
 import { useAuth, useLogout } from "@/features/auth/hooks";
 import { NotificationsMenu } from "@/components/notifications-menu";
 import { cn, initials } from "@/lib/utils";
@@ -59,6 +59,24 @@ function DesktopNavLinks() {
       })}
     </nav>
   );
+}
+
+function SearchParamsClose({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const key = `${pathname}?${searchParams.toString()}`;
+  const isFirst = useRef(true);
+
+  useEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    const raf = window.requestAnimationFrame(onNavigate);
+    return () => window.cancelAnimationFrame(raf);
+  }, [key, onNavigate]);
+
+  return null;
 }
 
 export function Navbar() {
@@ -154,6 +172,10 @@ export function Navbar() {
             <Wordmark />
           </Link>
 
+          <Suspense fallback={null}>
+            <SearchParamsClose onNavigate={() => setOpen(false)} />
+          </Suspense>
+
           <Suspense
             fallback={
               <nav aria-label="Menu utama" className="hidden items-center gap-1 lg:flex">
@@ -189,6 +211,16 @@ export function Navbar() {
                 >
                   <Heart className="size-4.5" aria-hidden />
                 </Link>
+                {(user.role === "STORE_OWNER" || user.role === "ADMIN") && (
+                  <Link
+                    href="/orders"
+                    aria-label="Pesanan saya"
+                    title="Pesanan saya"
+                    className="hidden size-10 place-items-center rounded-full text-ink/75 transition-colors hover:bg-ink/5 hover:text-ink lg:grid"
+                  >
+                    <ReceiptText className="size-4.5" aria-hidden />
+                  </Link>
+                )}
                 <NotificationsMenu />
                 <Link
                   href="/profile"
@@ -328,6 +360,16 @@ export function Navbar() {
                   >
                     {account.label}
                   </Link>
+                  {(user.role === "STORE_OWNER" || user.role === "ADMIN") && (
+                    <Link
+                      href="/orders"
+                      onClick={() => setOpen(false)}
+                      className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                    >
+                      <ReceiptText className="size-4" aria-hidden />
+                      Pesanan saya (Penyewa)
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

@@ -2,6 +2,7 @@ import "server-only";
 import { db, TX_OPTIONS } from "../db";
 import { audit } from "../audit";
 import { AppError } from "../errors";
+import { toDateKey, todayKey } from "@/lib/dates";
 import type { RequestMeta, SessionUser } from "./auth";
 import { sendWhatsApp } from "../notifications";
 
@@ -121,15 +122,21 @@ export async function rejectPayment(user: SessionUser, bookingId: string, reason
       where: { id: bookingId },
       include: {
         payment: true,
-        store: { select: { ownerId: true } },
+        store: { select: { ownerId: true, status: true, deletedAt: true } },
         customer: { select: { phone: true } },
       },
     });
 
     if (!booking) throw new AppError("Pesanan tidak ditemukan.", 404);
     if (booking.store.ownerId !== user.id) throw new AppError("Akses ditolak.", 403);
+    if (booking.store.deletedAt || booking.store.status !== "ACTIVE") {
+      throw new AppError("Toko sedang tidak aktif. Batalkan pesanan jika tidak dapat diproses.", 409);
+    }
     if (!booking.payment || booking.status !== "PAYMENT_SUBMITTED") {
       throw new AppError("Pesanan ini tidak sedang menunggu pemeriksaan pembayaran.", 400);
+    }
+    if (toDateKey(booking.endDate) < todayKey()) {
+      throw new AppError("Tanggal sewa sudah terlewat. Silakan batalkan pesanan ini.", 409);
     }
 
     const now = new Date();

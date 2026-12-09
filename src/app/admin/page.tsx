@@ -1,8 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, ClipboardList, Eye, EyeOff, Settings, ShieldAlert, Star, Store, Users, Wallet } from "lucide-react";
+import {
+  Boxes,
+  ClipboardList,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileCheck2,
+  FileText,
+  Image as ImageIcon,
+  Settings,
+  ShieldAlert,
+  Star,
+  Store,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
 import {
   useAdminOverview,
   useAdminReviews,
@@ -18,11 +34,107 @@ import {
   useUpdateAdminSettings,
   type AdminSettingsFormValues,
 } from "@/features/admin/hooks";
+import { fileUrl } from "@/lib/files";
 import { formatDateTime, formatRupiah } from "@/lib/format";
+import { ProductImage } from "@/components/product-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+
+interface PreviewItem {
+  path: string;
+  title: string;
+  isPdf?: boolean;
+}
+
+const DOC_TYPE_LABEL: Record<"STOREFRONT_PHOTO" | "BUSINESS_LICENSE" | "OTHER", string> = {
+  STOREFRONT_PHOTO: "Foto Depan Toko",
+  BUSINESS_LICENSE: "SIUP / NIB / Legalitas",
+  OTHER: "Dokumen Lainnya",
+};
+
+function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!item) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [item, onClose]);
+
+  if (!item) return null;
+  const href = fileUrl(item.path) || `/api/files/${item.path}`;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.title}
+      onClick={onClose}
+      className="fixed inset-0 z-80 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <p className="truncate font-display text-base font-bold text-ink">{item.title}</p>
+          <div className="flex shrink-0 items-center gap-2">
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-line px-3 text-xs font-semibold text-ink transition hover:border-ink"
+            >
+              Tab baru
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pratinjau"
+              className="grid size-8 place-items-center rounded-full bg-canvas text-ink transition hover:bg-line"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex max-h-[78dvh] items-center justify-center overflow-auto bg-canvas p-4">
+          {item.isPdf ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <span className="grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
+                <FileText className="size-7" aria-hidden />
+              </span>
+              <p className="text-sm font-semibold text-ink">Dokumen PDF</p>
+              <p className="max-w-sm text-xs text-muted">
+                Klik tombol di bawah untuk mengunduh atau membuka dokumen PDF dengan aman di tab baru.
+              </p>
+              <a
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
+              >
+                Buka PDF
+                <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+            </div>
+          ) : (
+            <ProductImage
+              path={item.path}
+              alt={item.title}
+              priority
+              className="max-h-[70dvh] w-auto rounded-2xl object-contain"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** Kotak alasan penolakan / penangguhan. */
 function ReasonBox({
@@ -53,7 +165,7 @@ function ReasonBox({
         className="w-full resize-none rounded-xl border border-line bg-surface p-2.5 text-xs text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none"
       />
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
@@ -83,14 +195,60 @@ function ReasonBox({
 
 function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
   const updateSettings = useUpdateAdminSettings();
-  const [form, setForm] = useState<AdminSettingsFormValues>(initial);
-
-  const set = <K extends keyof AdminSettingsFormValues>(key: K, value: AdminSettingsFormValues[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+  const [platformName, setPlatformName] = useState(initial.platform_name);
+  const [supportWhatsapp, setSupportWhatsapp] = useState(initial.support_whatsapp);
+  const [serviceFeeStr, setServiceFeeStr] = useState(String(initial.service_fee));
+  const [minimumDepositStr, setMinimumDepositStr] = useState(String(initial.minimum_deposit));
+  const [lowBalanceStr, setLowBalanceStr] = useState(String(initial.low_balance_threshold));
+  const [paymentWindowStr, setPaymentWindowStr] = useState(String(initial.payment_window_hours));
+  const [adminBankName, setAdminBankName] = useState(initial.admin_bank_name);
+  const [adminBankAccount, setAdminBankAccount] = useState(initial.admin_bank_account);
+  const [adminBankAccountName, setAdminBankAccountName] = useState(initial.admin_bank_account_name);
+  const [maintenanceMode, setMaintenanceMode] = useState(initial.maintenance_mode);
+  const [formError, setFormError] = useState("");
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings.mutate(form);
+    setFormError("");
+
+    const service_fee = Number(serviceFeeStr);
+    const minimum_deposit = Number(minimumDepositStr);
+    const low_balance_threshold = Number(lowBalanceStr);
+    const payment_window_hours = Number(paymentWindowStr);
+
+    if (!platformName.trim()) {
+      setFormError("Nama platform wajib diisi.");
+      return;
+    }
+    if (!Number.isFinite(service_fee) || service_fee < 0) {
+      setFormError("Biaya layanan tidak valid.");
+      return;
+    }
+    if (!Number.isFinite(minimum_deposit) || minimum_deposit < 10000) {
+      setFormError("Minimal top-up minimal Rp10.000.");
+      return;
+    }
+    if (!Number.isFinite(low_balance_threshold) || low_balance_threshold < 0) {
+      setFormError("Ambang saldo rendah tidak valid.");
+      return;
+    }
+    if (!Number.isFinite(payment_window_hours) || payment_window_hours < 1 || payment_window_hours > 72) {
+      setFormError("Batas bayar harus antara 1 sampai 72 jam.");
+      return;
+    }
+
+    updateSettings.mutate({
+      platform_name: platformName.trim(),
+      support_whatsapp: supportWhatsapp.trim(),
+      service_fee: Math.trunc(service_fee),
+      minimum_deposit: Math.trunc(minimum_deposit),
+      low_balance_threshold: Math.trunc(low_balance_threshold),
+      payment_window_hours: Math.trunc(payment_window_hours),
+      admin_bank_name: adminBankName.trim(),
+      admin_bank_account: adminBankAccount.trim(),
+      admin_bank_account_name: adminBankAccountName.trim(),
+      maintenance_mode: maintenanceMode,
+    });
   };
 
   return (
@@ -110,8 +268,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
           <Label htmlFor="platform_name" className="text-xs font-semibold text-muted">Nama Platform</Label>
           <Input
             id="platform_name"
-            value={form.platform_name}
-            onChange={(e) => set("platform_name", e.target.value)}
+            value={platformName}
+            onChange={(e) => setPlatformName(e.target.value)}
             required
           />
         </div>
@@ -119,8 +277,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
           <Label htmlFor="support_whatsapp" className="text-xs font-semibold text-muted">WhatsApp Dukungan</Label>
           <Input
             id="support_whatsapp"
-            value={form.support_whatsapp}
-            onChange={(e) => set("support_whatsapp", e.target.value)}
+            value={supportWhatsapp}
+            onChange={(e) => setSupportWhatsapp(e.target.value)}
             placeholder="6281234567890"
             className="font-mono"
           />
@@ -134,8 +292,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             id="service_fee"
             type="number"
             min={0}
-            value={form.service_fee}
-            onChange={(e) => set("service_fee", Number(e.target.value))}
+            value={serviceFeeStr}
+            onChange={(e) => setServiceFeeStr(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
@@ -144,8 +302,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             id="minimum_deposit"
             type="number"
             min={10000}
-            value={form.minimum_deposit}
-            onChange={(e) => set("minimum_deposit", Number(e.target.value))}
+            value={minimumDepositStr}
+            onChange={(e) => setMinimumDepositStr(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
@@ -154,8 +312,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             id="low_balance_threshold"
             type="number"
             min={0}
-            value={form.low_balance_threshold}
-            onChange={(e) => set("low_balance_threshold", Number(e.target.value))}
+            value={lowBalanceStr}
+            onChange={(e) => setLowBalanceStr(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
@@ -165,8 +323,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             type="number"
             min={1}
             max={72}
-            value={form.payment_window_hours}
-            onChange={(e) => set("payment_window_hours", Number(e.target.value))}
+            value={paymentWindowStr}
+            onChange={(e) => setPaymentWindowStr(e.target.value)}
           />
         </div>
       </div>
@@ -178,8 +336,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             <Label htmlFor="admin_bank_name" className="text-xs font-semibold text-muted">Nama Bank</Label>
             <Input
               id="admin_bank_name"
-              value={form.admin_bank_name}
-              onChange={(e) => set("admin_bank_name", e.target.value)}
+              value={adminBankName}
+              onChange={(e) => setAdminBankName(e.target.value)}
               placeholder="Contoh: BCA"
             />
           </div>
@@ -187,8 +345,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             <Label htmlFor="admin_bank_account" className="text-xs font-semibold text-muted">Nomor Rekening</Label>
             <Input
               id="admin_bank_account"
-              value={form.admin_bank_account}
-              onChange={(e) => set("admin_bank_account", e.target.value)}
+              value={adminBankAccount}
+              onChange={(e) => setAdminBankAccount(e.target.value)}
               placeholder="1234567890"
               className="font-mono"
             />
@@ -197,8 +355,8 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             <Label htmlFor="admin_bank_account_name" className="text-xs font-semibold text-muted">Atas Nama</Label>
             <Input
               id="admin_bank_account_name"
-              value={form.admin_bank_account_name}
-              onChange={(e) => set("admin_bank_account_name", e.target.value)}
+              value={adminBankAccountName}
+              onChange={(e) => setAdminBankAccountName(e.target.value)}
               placeholder="PT PinjeS Nusantara"
             />
           </div>
@@ -217,11 +375,17 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
         </div>
         <input
           type="checkbox"
-          checked={form.maintenance_mode}
-          onChange={(e) => set("maintenance_mode", e.target.checked)}
+          checked={maintenanceMode}
+          onChange={(e) => setMaintenanceMode(e.target.checked)}
           className="size-5 accent-brand"
         />
       </label>
+
+      {formError && (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {formError}
+        </p>
+      )}
 
       <Button type="submit" size="lg" variant="signal" disabled={updateSettings.isPending}>
         {updateSettings.isPending ? "Menyimpan..." : "Simpan Pengaturan Platform"}
@@ -232,17 +396,18 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
 
 const STORE_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: "Aktif", cls: "bg-brand-soft text-brand" },
-  PENDING_REVIEW: { label: "Menunggu", cls: "bg-amber-100 text-amber-900" },
+  PENDING_REVIEW: { label: "Menunggu", cls: "bg-warning/20 text-ink ring-1 ring-inset ring-warning/35" },
   DRAFT: { label: "Draf", cls: "bg-line text-muted" },
-  REJECTED: { label: "Ditolak", cls: "bg-red-100 text-red-800" },
-  SUSPENDED: { label: "Dinonaktifkan", cls: "bg-red-100 text-red-800" },
+  REJECTED: { label: "Ditolak", cls: "bg-danger/12 text-danger" },
+  SUSPENDED: { label: "Dinonaktifkan", cls: "bg-danger/12 text-danger" },
 };
 
 export default function AdminDashboardPage() {
   const [tab, setTab] = useState<"stores" | "deposits" | "managed" | "reviews" | "settings">("stores");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewItem | null>(null);
 
-  const { data: overviewData } = useAdminOverview();
+  const { data: overviewData, isLoading: overviewLoading } = useAdminOverview();
   const { data: deposits, isLoading: depositsLoading } = usePendingDeposits();
   const approveDeposit = useApproveDeposit();
   const rejectDeposit = useRejectDeposit();
@@ -290,7 +455,17 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Ringkasan KPI Platform */}
-      {ov && (
+      {overviewLoading ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="h-28 animate-pulse rounded-3xl border border-line bg-surface p-4">
+              <div className="size-4 rounded bg-line" />
+              <div className="mt-3 h-3 w-20 rounded bg-line" />
+              <div className="mt-2 h-6 w-24 rounded bg-line" />
+            </div>
+          ))}
+        </div>
+      ) : ov ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[
             { icon: Users, label: "Total Pengguna", val: ov.usersCount },
@@ -306,7 +481,7 @@ export default function AdminDashboardPage() {
             </div>
           ))}
         </div>
-      )}
+      ) : null}
 
       <div
         role="tablist"
@@ -426,20 +601,52 @@ export default function AdminDashboardPage() {
                     <dt className="text-muted">QRIS</dt>
                     <dd>
                       {s.qrisImagePath ? (
-                        <a
-                          href={`/api/files/${s.qrisImagePath}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium text-brand hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => setPreview({ path: s.qrisImagePath!, title: `QRIS — ${s.name}` })}
+                          className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
                         >
+                          <ImageIcon className="size-3.5" aria-hidden />
                           Lihat QRIS
-                        </a>
+                        </button>
                       ) : (
                         "-"
                       )}
                     </dd>
                   </div>
                 </dl>
+
+                {s.documents && s.documents.length > 0 && (
+                  <div className="space-y-2 border-t border-line pt-4">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                      <FileCheck2 className="size-4 text-brand" aria-hidden />
+                      Dokumen verifikasi toko ({s.documents.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {s.documents.map((doc) => {
+                        const isPdf =
+                          doc.mimeType === "application/pdf" || doc.filePath.toLowerCase().endsWith(".pdf");
+                        return (
+                          <button
+                            key={doc.id}
+                            type="button"
+                            onClick={() =>
+                              setPreview({
+                                path: doc.filePath,
+                                title: `${DOC_TYPE_LABEL[doc.type]} — ${s.name}`,
+                                isPdf,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                          >
+                            {isPdf ? <FileText className="size-3.5 text-brand" aria-hidden /> : <ImageIcon className="size-3.5 text-brand" aria-hidden />}
+                            {DOC_TYPE_LABEL[doc.type]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="border-t border-line pt-4">
                   {rejectingId === s.id ? (
@@ -517,6 +724,7 @@ export default function AdminDashboardPage() {
                   {deposits.map((d) => {
                     const sender =
                       [d.senderName, d.senderBank ? `(${d.senderBank})` : null].filter(Boolean).join(" ") || "-";
+                    const isPdf = d.proofPath.toLowerCase().endsWith(".pdf");
                     return (
                       <tr key={d.id} className="align-top transition hover:bg-canvas/50">
                         <td className="p-4 text-muted">{formatDateTime(d.createdAt)}</td>
@@ -524,14 +732,20 @@ export default function AdminDashboardPage() {
                         <td className="p-4 font-mono text-sm font-bold text-ink">{formatRupiah(d.amount)}</td>
                         <td className="p-4 text-muted">{sender}</td>
                         <td className="p-4">
-                          <a
-                            href={`/api/files/${d.proofPath}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-brand hover:underline"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreview({
+                                path: d.proofPath,
+                                title: `Bukti Top-up — ${d.store.name} (${formatRupiah(d.amount)})`,
+                                isPdf,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
                           >
+                            {isPdf ? <FileText className="size-3.5" aria-hidden /> : <ImageIcon className="size-3.5" aria-hidden />}
                             Lihat bukti
-                          </a>
+                          </button>
                         </td>
                         <td className="min-w-60 p-4">
                           {rejectingId === d.id ? (
@@ -613,10 +827,15 @@ export default function AdminDashboardPage() {
                           <p className="text-muted">{st.owner.name} ({st.owner.email})</p>
                         </td>
                         <td className="p-4 text-muted">{st.city || "-"}</td>
-                        <td className="p-4">
+                        <td className="space-y-1 p-4">
                           <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", badge.cls)}>
                             {badge.label}
                           </span>
+                          {(st.status === "REJECTED" || st.status === "SUSPENDED") && st.rejectionReason && (
+                            <p className="max-w-52 text-[0.6875rem] leading-snug text-danger">
+                              Alasan: {st.rejectionReason}
+                            </p>
+                          )}
                         </td>
                         <td className="p-4 font-mono font-bold text-ink">{formatRupiah(st.depositBalance)}</td>
                         <td className="p-4 text-muted">
@@ -700,15 +919,32 @@ export default function AdminDashboardPage() {
                     </Link>
                     <span className="text-muted">({rev.store.name})</span>
                     {rev.isHidden && (
-                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[0.6875rem] font-semibold text-red-800">
+                      <span className="rounded-full bg-danger/12 px-2 py-0.5 text-[0.6875rem] font-semibold text-danger">
                         Disembunyikan
                       </span>
                     )}
                   </div>
                   <p className="text-sm text-ink">{rev.comment}</p>
-                  <p className="text-xs text-muted">
-                    Oleh {rev.customer.name} ({rev.customer.email}) · {formatDateTime(rev.createdAt)} WIB
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                    <span>
+                      Oleh {rev.customer.name} ({rev.customer.email}) · {formatDateTime(rev.createdAt)} WIB
+                    </span>
+                    {rev.photoPath && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreview({
+                            path: rev.photoPath!,
+                            title: `Foto Ulasan — ${rev.product.name}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                      >
+                        <ImageIcon className="size-3.5" aria-hidden />
+                        Lihat foto ulasan
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <Button
@@ -742,6 +978,8 @@ export default function AdminDashboardPage() {
           <SettingsEditor initial={settings} />
         )
       )}
+
+      <FilePreviewModal item={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

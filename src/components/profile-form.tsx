@@ -47,9 +47,9 @@ export function ProfileForm({
 
       <div className="space-y-1.5">
         <Label htmlFor="name">Nama lengkap</Label>
-        <Input id="name" {...register("name")} disabled={updateProfile.isPending} />
+        <Input id="name" {...register("name")} aria-invalid={Boolean(errors.name)} disabled={updateProfile.isPending} />
         {errors.name && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="text-xs text-danger">
             {errors.name.message}
           </p>
         )}
@@ -62,14 +62,15 @@ export function ProfileForm({
           type="tel"
           placeholder="Contoh: 081234567890"
           className="font-mono"
+          aria-invalid={Boolean(errors.phone)}
           {...register("phone")}
           disabled={updateProfile.isPending}
         />
         <p className="text-xs text-muted">
-          Dipakai untuk notifikasi WhatsApp otomatis terkait konfirmasi pembayaran dan status pesanan.
+          Dipakai agar toko atau penyewa dapat menghubungimu langsung lewat WhatsApp saat koordinasi serah terima barang.
         </p>
         {errors.phone && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="text-xs text-danger">
             {errors.phone.message}
           </p>
         )}

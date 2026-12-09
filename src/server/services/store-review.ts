@@ -85,6 +85,10 @@ export async function getPendingStores() {
       qrisImagePath: true,
       submittedAt: true,
       owner: { select: { name: true, email: true } },
+      documents: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, type: true, filePath: true, mimeType: true, createdAt: true },
+      },
     },
   });
 }

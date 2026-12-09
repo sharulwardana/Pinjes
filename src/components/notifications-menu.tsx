@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, Inbox } from "lucide-react";
+import { fetchApi } from "@/lib/client-api";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -22,13 +23,6 @@ interface NotificationResponse {
   unreadCount: number;
 }
 
-async function fetchNotifications(): Promise<NotificationResponse> {
-  const res = await fetch("/api/notifications");
-  if (!res.ok) throw new Error("Gagal mengambil notifikasi");
-  const json = await res.json();
-  return json.data;
-}
-
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -36,20 +30,28 @@ export function NotificationsMenu() {
 
   const { data } = useQuery({
     queryKey: ["notifications"],
-    queryFn: fetchNotifications,
+    queryFn: () => fetchApi<NotificationResponse>("/api/notifications"),
     refetchInterval: 60_000,
   });
 
   const markReadMutation = useMutation({
-    mutationFn: async () => {
-      await fetch("/api/notifications", { method: "POST" });
-    },
-    onSuccess: () => {
+    mutationFn: (id?: string) =>
+      fetchApi<unknown>("/api/notifications", {
+        method: "POST",
+        headers: id ? { "Content-Type": "application/json" } : undefined,
+        body: id ? JSON.stringify({ id }) : undefined,
+      }),
+    onSuccess: (_data, id) => {
+      const now = new Date().toISOString();
       queryClient.setQueryData<NotificationResponse>(["notifications"], (old) => {
         if (!old) return old;
+        const items = old.items.map((item) => {
+          if (id && item.id !== id) return item;
+          return { ...item, readAt: item.readAt ?? now };
+        });
         return {
-          unreadCount: 0,
-          items: old.items.map((i) => ({ ...i, readAt: i.readAt ?? new Date().toISOString() })),
+          items,
+          unreadCount: items.filter((item) => !item.readAt).length,
         };
       });
     },
@@ -76,10 +78,10 @@ export function NotificationsMenu() {
     };
   }, [open]);
 
-  const handleItemClick = () => {
-    setOpen(false);
-    if (unreadCount > 0 && !markReadMutation.isPending) {
-      markReadMutation.mutate();
+  const handleItemClick = (id: string, isUnread: boolean, closeMenu: boolean) => {
+    if (closeMenu) setOpen(false);
+    if (isUnread) {
+      markReadMutation.mutate(id);
     }
   };
 
@@ -105,19 +107,19 @@ export function NotificationsMenu() {
         <div
           role="menu"
           aria-label="Daftar notifikasi"
-          className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition sm:w-96"
+          className="fixed inset-x-3 top-18 z-50 rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
         >
           <div className="mb-2 flex items-center justify-between border-b border-line px-2 pb-2">
             <span className="text-sm font-bold text-ink">Notifikasi</span>
             {unreadCount > 0 && (
               <button
                 type="button"
-                onClick={() => markReadMutation.mutate()}
+                onClick={() => markReadMutation.mutate(undefined)}
                 disabled={markReadMutation.isPending}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline disabled:opacity-50"
               >
                 <CheckCheck className="size-3.5" aria-hidden />
-                Tandai dibaca
+                Tandai semua dibaca
               </button>
             )}
           </div>
@@ -134,7 +136,7 @@ export function NotificationsMenu() {
                 const content = (
                   <div
                     className={cn(
-                      "block rounded-xl p-2.5 text-left transition",
+                      "block w-full rounded-xl p-2.5 text-left transition",
                       isUnread ? "bg-brand-soft/50 hover:bg-brand-soft" : "hover:bg-line/40",
                     )}
                   >
@@ -155,15 +157,21 @@ export function NotificationsMenu() {
                     key={item.id}
                     href={item.href}
                     role="menuitem"
-                    onClick={handleItemClick}
+                    onClick={() => handleItemClick(item.id, isUnread, true)}
                     className="block"
                   >
                     {content}
                   </Link>
                 ) : (
-                  <div key={item.id} role="menuitem">
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleItemClick(item.id, isUnread, false)}
+                    className="block w-full text-left"
+                  >
                     {content}
-                  </div>
+                  </button>
                 );
               })
             )}

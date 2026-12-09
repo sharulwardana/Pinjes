@@ -3,14 +3,15 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, SearchX, X } from "lucide-react";
 import { db } from "@/server/db";
 import { getAvailableCities, searchProducts } from "@/server/services/products";
-import type { SearchInput } from "@/features/products/schemas";
+import { MAX_SEARCH_PRICE, type SearchInput } from "@/features/products/schemas";
 import { isDateKey, todayKey } from "@/lib/dates";
 import { formatDateRange, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ProductCard } from "@/components/product-card";
 import { FilterDrawer } from "@/components/filter-drawer";
 import { Button } from "@/components/ui/button";
 import { CategoryPills } from "@/components/category-pills";
+import { NearestSortButton } from "@/components/nearest-sort-button";
+import { SearchResultsView } from "@/components/search-results-view";
 
 export const metadata: Metadata = { title: "Jelajahi Barang | PinjeS" };
 
@@ -29,7 +30,13 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 function toInt(v: string | undefined) {
   if (!v) return undefined;
   const n = Number.parseInt(v, 10);
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, MAX_SEARCH_PRICE) : undefined;
+}
+
+function toCoord(v: string | undefined, min: number, max: number) {
+  if (!v) return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
 }
 
 function buildHref(base: Record<string, string | undefined>, overrides: Record<string, string | undefined>) {
@@ -56,10 +63,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     getAvailableCities(),
   ]);
 
-  const q = first(p.q)?.trim() || undefined;
-  const city = first(p.city)?.trim() || undefined;
+  const q = first(p.q)?.trim().slice(0, 120) || undefined;
+  const city = first(p.city)?.trim().slice(0, 80) || undefined;
   const activeCategory = categories.find((c) => c.slug === first(p.category));
-  const sort = SORTS.find((s) => s.value === first(p.sort))?.value ?? "popular";
+  const rawSort = first(p.sort);
+  const lat = toCoord(first(p.lat), -90, 90);
+  const lng = toCoord(first(p.lng), -180, 180);
+  const hasOrigin = lat !== undefined && lng !== undefined;
+
+  const north = toCoord(first(p.north), -90, 90);
+  const south = toCoord(first(p.south), -90, 90);
+  const east = toCoord(first(p.east), -180, 180);
+  const west = toCoord(first(p.west), -180, 180);
+  const hasBounds = north !== undefined && south !== undefined && east !== undefined && west !== undefined;
+
+  const sort =
+    rawSort === "nearest" && hasOrigin
+      ? "nearest"
+      : (SORTS.find((s) => s.value === rawSort)?.value ?? "popular");
   const page = Math.max(1, toInt(first(p.page)) ?? 1);
 
   let minPrice = toInt(first(p.minPrice));
@@ -71,6 +92,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const rawStart = first(p.startDate);
   const rawEnd = first(p.endDate);
   const datesValid = Boolean(rawStart && rawEnd && isDateKey(rawStart) && isDateKey(rawEnd) && rawStart <= rawEnd);
+  const incompleteDates = Boolean((rawStart && !rawEnd) || (!rawStart && rawEnd));
   const startDate = datesValid ? rawStart : undefined;
   const endDate = datesValid ? rawEnd : undefined;
 
@@ -84,6 +106,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     maxPrice,
     startDate,
     endDate,
+    lat,
+    lng,
+    north,
+    south,
+    east,
+    west,
   } as SearchInput);
 
   const current: Record<string, string | undefined> = {
@@ -95,6 +123,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     maxPrice: maxPrice?.toString(),
     startDate,
     endDate,
+    lat: lat?.toString(),
+    lng: lng?.toString(),
+    north: north?.toString(),
+    south: south?.toString(),
+    east: east?.toString(),
+    west: west?.toString(),
   };
   const link = (overrides: Record<string, string | undefined>) => buildHref(current, overrides);
 
@@ -121,7 +155,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       href: link({ startDate: undefined, endDate: undefined }),
     });
   }
+  if (hasBounds) {
+    activeFilters.push({
+      key: "bounds",
+      label: "Area peta terpilih",
+      href: link({ north: undefined, south: undefined, east: undefined, west: undefined }),
+    });
+  }
 
+  const formResetKey = JSON.stringify({ q, city, minPrice, maxPrice, startDate, endDate });
   const title = q ? `Hasil untuk "${q}"` : activeCategory ? activeCategory.name : "Semua barang";
 
   return (
@@ -138,9 +180,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {/* Filter: laci di HP/tablet, sidebar menempel di laptop */}
         <aside className="lg:sticky lg:top-28 lg:self-start">
           <FilterDrawer activeCount={activeFilters.filter((f) => f.key !== "category").length}>
-            <form action="/search" method="get" className="space-y-6">
+            <form key={formResetKey} action="/search" method="get" className="space-y-6">
               {activeCategory && <input type="hidden" name="category" value={activeCategory.slug} />}
               {current.sort && <input type="hidden" name="sort" value={current.sort} />}
+              {current.lat && <input type="hidden" name="lat" value={current.lat} />}
+              {current.lng && <input type="hidden" name="lng" value={current.lng} />}
 
               <div className="space-y-2">
                 <label htmlFor="q" className="text-sm font-semibold text-ink">
@@ -172,6 +216,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     name="minPrice"
                     type="number"
                     min={0}
+                    max={MAX_SEARCH_PRICE}
                     inputMode="numeric"
                     defaultValue={minPrice ?? ""}
                     placeholder="Min"
@@ -185,6 +230,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     name="maxPrice"
                     type="number"
                     min={0}
+                    max={MAX_SEARCH_PRICE}
                     inputMode="numeric"
                     defaultValue={maxPrice ?? ""}
                     placeholder="Maks"
@@ -207,13 +253,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 <input
                   name="endDate"
                   type="date"
-                  min={todayKey()}
+                  min={startDate || todayKey()}
                   defaultValue={endDate ?? ""}
                   aria-label="Tanggal selesai"
                   className={fieldClass}
                 />
-                <p className="text-xs leading-relaxed text-muted">
-                  Isi kedua tanggal untuk hanya melihat barang yang tersedia.
+                <p className={cn("text-xs leading-relaxed", incompleteDates ? "font-medium text-warning" : "text-muted")}>
+                  {incompleteDates
+                    ? "Tanggal belum lengkap: isi tanggal mulai dan selesai agar filter jadwal aktif."
+                    : "Isi kedua tanggal untuk hanya melihat barang yang tersedia."}
                 </p>
               </fieldset>
 
@@ -246,9 +294,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {/* Urutan */}
             <nav
               aria-label="Urutkan"
-              className="hide-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
+              className="hide-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
             >
               <span className="shrink-0 pr-1 text-sm text-muted">Urutkan</span>
+              <NearestSortButton active={sort === "nearest"} baseParams={current} />
               {SORTS.map((s) => (
                 <Link
                   key={s.value}
@@ -308,11 +357,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-3.5 xs:grid-cols-2 xs:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
-                  {result.items.map((product, i) => (
-                    <ProductCard key={product.id} product={product} priority={i < 2} />
-                  ))}
-                </div>
+                <SearchResultsView items={result.items} baseParams={current} />
 
                 {result.totalPages > 1 && (
                   <nav aria-label="Halaman hasil" className="mt-8 flex items-center justify-between gap-1.5 text-xs xs:mt-10 xs:gap-3 xs:text-sm">
@@ -343,7 +388,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     )}
                   </nav>
                 )}
-
               </>
             )}
           </div>

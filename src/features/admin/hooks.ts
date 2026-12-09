@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Prisma } from "@prisma/client";
 import { errorMessage, fetchApi } from "@/lib/client-api";
@@ -21,6 +22,7 @@ export interface PendingStore {
   qrisImagePath: string | null;
   submittedAt: string | null;
   owner: { name: string; email: string };
+  documents?: { id: string; type: "STOREFRONT_PHOTO" | "BUSINESS_LICENSE" | "OTHER"; filePath: string; mimeType: string }[];
 }
 
 export interface AdminOverviewData {
@@ -203,11 +205,13 @@ export function useAdminSettings() {
 
 export function useUpdateAdminSettings() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   return useMutation({
     mutationFn: (v: AdminSettingsFormValues) => postJson("/api/admin/settings", v),
     onSuccess: (updated) => {
       queryClient.setQueryData(["admin-settings"], updated);
       toast.success("Pengaturan platform disimpan.");
+      router.refresh();
     },
     onError: (err: unknown) => {
       toast.error(errorMessage(err, "Gagal menyimpan pengaturan platform."));

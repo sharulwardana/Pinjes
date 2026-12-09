@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, ImagePlus, Landmark, QrCode, X } from "lucide-react";
 import { useUploadPayment } from "@/features/booking/hooks";
-import { ACCEPT_PROOF } from "@/lib/files";
+import { ACCEPT_PROOF, validateUploadFile } from "@/lib/files";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,13 +19,14 @@ export function PaymentUploader({
   hasQris?: boolean;
 }) {
   const upload = useUploadPayment();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
   const [senderName, setSenderName] = useState("");
   const [method, setMethod] = useState<"BANK_TRANSFER" | "QRIS">(hasBank ? "BANK_TRANSFER" : "QRIS");
 
   const isPdf = file?.type === "application/pdf" || file?.name.toLowerCase().endsWith(".pdf");
 
-  // Pratinjau gambar yang dipilih; URL-nya dibersihkan saat berganti atau komponen ditutup.
   const preview = useMemo(() => (file && !isPdf ? URL.createObjectURL(file) : null), [file, isPdf]);
   useEffect(() => {
     return () => {
@@ -33,9 +34,32 @@ export function PaymentUploader({
     };
   }, [preview]);
 
+  const trimmedSender = senderName.trim();
+  const canSubmit = Boolean(file) && trimmedSender.length >= 3 && !fileError;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0] || null;
+    e.target.value = "";
+    if (!selected) return;
+    const fileErr = validateUploadFile(selected, true);
+    if (fileErr) {
+      setFile(null);
+      setFileError(fileErr);
+      return;
+    }
+    setFileError("");
+    setFile(selected);
+  };
+
   const handleUpload = () => {
-    if (!file || senderName.trim().length < 3) return;
-    upload.mutate({ bookingId, file, senderName: senderName.trim(), method });
+    if (!file) {
+      setFileError("Pilih file bukti pembayaran terlebih dahulu.");
+      return;
+    }
+    if (trimmedSender.length < 3) {
+      return;
+    }
+    upload.mutate({ bookingId, file, senderName: trimmedSender, method });
   };
 
   return (
@@ -86,12 +110,16 @@ export function PaymentUploader({
           autoComplete="name"
           value={senderName}
           onChange={(e) => setSenderName(e.target.value)}
+          aria-invalid={senderName.length > 0 && trimmedSender.length < 3}
           disabled={upload.isPending}
         />
+        {senderName.length > 0 && trimmedSender.length < 3 && (
+          <p className="text-xs text-danger">Masukkan nama pengirim minimal 3 karakter.</p>
+        )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="file">Foto struk / screenshot / PDF</Label>
+        <Label htmlFor="payment-proof-file">Foto struk / screenshot / PDF</Label>
 
         {file ? (
           <div className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line">
@@ -109,7 +137,11 @@ export function PaymentUploader({
             </div>
             <button
               type="button"
-              onClick={() => setFile(null)}
+              onClick={() => {
+                setFile(null);
+                setFileError("");
+                if (inputRef.current) inputRef.current.value = "";
+              }}
               disabled={upload.isPending}
               aria-label="Hapus file"
               className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-ink/5 hover:text-ink disabled:opacity-50"
@@ -119,7 +151,7 @@ export function PaymentUploader({
           </div>
         ) : (
           <label
-            htmlFor="file"
+            htmlFor="payment-proof-file"
             className={cn(
               "flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-line bg-surface px-4 py-8 text-center transition hover:border-ink",
               upload.isPending && "pointer-events-none opacity-50",
@@ -127,18 +159,24 @@ export function PaymentUploader({
           >
             <ImagePlus className="size-7 text-muted" aria-hidden />
             <span className="text-sm font-semibold text-ink">Pilih file bukti pembayaran</span>
-            <span className="text-xs text-muted">JPG, PNG, WebP, atau PDF</span>
+            <span className="text-xs text-muted">JPG, PNG, WebP, atau PDF (maks. 4 MB)</span>
           </label>
         )}
 
         <input
-          id="file"
+          ref={inputRef}
+          id="payment-proof-file"
           type="file"
           accept={ACCEPT_PROOF}
           className="sr-only"
-          onChange={(e) => setFile(e.target.files?.[0] || null)}
+          onChange={handleFileChange}
           disabled={upload.isPending}
         />
+        {fileError && (
+          <p role="alert" className="text-xs font-medium text-danger">
+            {fileError}
+          </p>
+        )}
       </div>
 
       <Button
@@ -146,10 +184,15 @@ export function PaymentUploader({
         variant="signal"
         className="h-14 w-full text-base"
         onClick={handleUpload}
-        disabled={upload.isPending || !file || senderName.trim().length < 3}
+        disabled={upload.isPending || !canSubmit}
       >
         {upload.isPending ? "Mengunggah..." : "Kirim bukti pembayaran"}
       </Button>
+      {!canSubmit && !fileError && (
+        <p className="text-center text-xs text-muted">
+          Isi nama pengirim dan unggah bukti transfer agar tombol kirim aktif.
+        </p>
+      )}
     </div>
   );
 }

@@ -2,10 +2,10 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { RoleKey } from "@prisma/client";
-import { db } from "../db";
+import { db, type Tx } from "../db";
 import { audit } from "../audit";
 import { AppError, UnauthorizedError } from "../errors";
-import { hit, isLimited, RATE_LIMITS, reset } from "../rate-limit";
+import { hitDistributed, isLimitedDistributed, RATE_LIMITS, resetDistributed } from "../rate-limit";
 import { logger } from "../logger";
 import type { LoginInput, ProfileInput, RegisterInput } from "@/features/auth/schemas";
 import { slugify } from "@/lib/utils";
@@ -40,11 +40,11 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
 
-export async function uniqueStoreSlug(base: string) {
+export async function uniqueStoreSlug(base: string, client: Tx = db) {
   const root = slugify(base) || "toko";
   for (let i = 0; i < 50; i++) {
     const candidate = i === 0 ? root : `${root}-${i + 1}`;
-    const exists = await db.store.findUnique({ where: { slug: candidate }, select: { id: true } });
+    const exists = await client.store.findUnique({ where: { slug: candidate }, select: { id: true } });
     if (!exists) return candidate;
   }
   return `${root}-${randomBytes(3).toString("hex")}`;
@@ -70,7 +70,7 @@ export async function registerUser(input: RegisterInput, meta: RequestMeta = {})
     if (roleKey === "STORE_OWNER") {
       const storeName = `Toko ${input.name.split(" ")[0]}`;
       const store = await tx.store.create({
-        data: { ownerId: created.id, name: storeName, slug: await uniqueStoreSlug(`${storeName}-${created.id.slice(-4)}`) },
+        data: { ownerId: created.id, name: storeName, slug: await uniqueStoreSlug(`${storeName}-${created.id.slice(-4)}`, tx) },
         select: { id: true },
       });
       storeId = store.id;
@@ -85,9 +85,9 @@ export async function registerUser(input: RegisterInput, meta: RequestMeta = {})
 
 export async function authenticate(input: LoginInput, meta: RequestMeta = {}) {
   const ip = meta.ip ?? "unknown";
-  const failKey = `login-fail:${input.email}`;
+  const failKey = `login-fail:${input.email}:${ip}`;
 
-  if (isLimited(failKey, RATE_LIMITS.loginFailures)) {
+  if (await isLimitedDistributed(failKey, RATE_LIMITS.loginFailures)) {
     throw new AppError(
       "Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam 15 menit.",
       429,
@@ -100,9 +100,9 @@ export async function authenticate(input: LoginInput, meta: RequestMeta = {}) {
 
   if (!user || !ok || user.deletedAt) {
     try {
-      hit(failKey, RATE_LIMITS.loginFailures);
+      await hitDistributed(failKey, RATE_LIMITS.loginFailures);
     } catch {
-      /* the next attempt will be blocked by isLimited above */
+      /* the next attempt will be blocked by isLimitedDistributed above */
     }
     await audit({
       actorId: user?.id ?? null,
@@ -125,7 +125,7 @@ export async function authenticate(input: LoginInput, meta: RequestMeta = {}) {
     );
   }
 
-  reset(failKey);
+  await resetDistributed(failKey);
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, ipAddress: meta.ip });
   return user;

@@ -7,7 +7,8 @@ import { ImagePlus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { createReviewSchema, CreateReviewInput } from "@/features/reviews/schemas";
 import { useSubmitReview } from "@/features/reviews/hooks";
-import { ACCEPT_IMAGES } from "@/lib/files";
+import { errorMessage, uploadFileRequest } from "@/lib/client-api";
+import { ACCEPT_IMAGES, validateUploadFile } from "@/lib/files";
 import { Button } from "@/components/ui/button";
 import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
@@ -35,22 +36,22 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    const fileErr = validateUploadFile(file, false);
+    if (fileErr) {
+      toast.error(fileErr);
+      return;
+    }
     setUploadingPhoto(true);
-    const fd = new FormData();
-    fd.append("kind", "review");
-    fd.append("file", file);
     try {
-      const res = await fetch("/api/files/upload", { method: "POST", body: fd });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Gagal mengunggah foto");
-      setValue("photoPath", json.data.path as string, { shouldValidate: true });
+      const uploaded = await uploadFileRequest(file, "review");
+      setValue("photoPath", uploaded.path, { shouldValidate: true });
       toast.success("Foto ulasan diunggah.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      toast.error(errorMessage(err, "Gagal mengunggah foto."));
     } finally {
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   };
 
@@ -60,7 +61,7 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
 
   if (submitMut.isSuccess) {
     return (
-      <div className="rounded-3xl bg-green-50 p-5 text-sm text-green-900 ring-1 ring-green-200">
+      <div className="rounded-3xl bg-brand-soft/60 p-5 text-sm text-ink ring-1 ring-brand/25">
         <p className="font-display text-lg font-semibold tracking-tight">Ulasan terkirim!</p>
         <p className="mt-1">Terima kasih telah menyewa dan memberikan ulasan.</p>
       </div>
@@ -99,7 +100,7 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
           </div>
           <input type="hidden" {...register("rating")} />
           {errors.rating && (
-            <p role="alert" className="mt-1 text-xs text-red-600">
+            <p role="alert" className="mt-1 text-xs text-danger">
               {errors.rating.message as string}
             </p>
           )}
@@ -114,10 +115,10 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
             {...register("comment")}
             rows={4}
             className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-muted/70 transition focus:border-ink focus:outline-none focus:ring-4 focus:ring-signal/50"
-            placeholder="Bagaimana pengalaman Anda menyewa barang ini?"
+            placeholder="Bagaimana pengalamanmu menyewa barang ini?"
           ></textarea>
           {errors.comment && (
-            <p role="alert" className="mt-1 text-xs text-red-600">
+            <p role="alert" className="mt-1 text-xs text-danger">
               {errors.comment.message as string}
             </p>
           )}

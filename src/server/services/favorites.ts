@@ -38,9 +38,17 @@ export async function toggleProductFavorite(
     throw new NotFoundError("Barang tidak ditemukan.");
   }
 
-  await db.favorite.create({
-    data: { userId, productId },
-  });
+  try {
+    await db.favorite.create({
+      data: { userId, productId },
+    });
+  } catch (err) {
+    // Abaikan duplicate P2002 akibat klik ganda bersamaan
+    if (typeof err === "object" && err && "code" in err && (err as { code?: string }).code === "P2002") {
+      return { favorited: true };
+    }
+    throw err;
+  }
   return { favorited: true };
 }
 

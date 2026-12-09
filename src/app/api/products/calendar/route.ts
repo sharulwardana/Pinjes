@@ -1,4 +1,5 @@
 import { route, ok } from "@/server/api";
+import { RATE_LIMITS } from "@/server/rate-limit";
 import { AppError } from "@/server/errors";
 import { db } from "@/server/db";
 import { getProductCalendar } from "@/server/services/availability";
@@ -6,7 +7,7 @@ import { isDateKey, rentalDays } from "@/lib/dates";
 
 const MAX_RANGE_DAYS = 400;
 
-export const GET = route({}, async ({ req }) => {
+export const GET = route({ rateLimit: RATE_LIMITS.get }, async ({ req }) => {
     const sp = req.nextUrl.searchParams;
     const productId = sp.get("productId");
     const from = sp.get("from");
@@ -24,9 +25,9 @@ export const GET = route({}, async ({ req }) => {
     // Kalender hanya untuk barang yang bisa dipesan publik.
     const product = await db.product.findUnique({
         where: { id: productId },
-        select: { status: true, deletedAt: true, store: { select: { status: true } } },
+        select: { status: true, deletedAt: true, store: { select: { status: true, deletedAt: true } } },
     });
-    if (!product || product.deletedAt || product.status !== "ACTIVE" || product.store.status !== "ACTIVE") {
+    if (!product || product.deletedAt || product.status !== "ACTIVE" || product.store.deletedAt || product.store.status !== "ACTIVE") {
         throw new AppError("Barang tidak ditemukan.", 404);
     }
 

@@ -91,7 +91,7 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label="Perbesar foto"
-            className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-surface/85 text-ink opacity-90 shadow-md backdrop-blur transition hover:bg-surface active:scale-95 md:opacity-0 md:group-hover/gallery:opacity-100"
+            className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-surface/85 text-ink opacity-90 shadow-md backdrop-blur transition hover:bg-surface focus-visible:opacity-100 active:scale-95 md:opacity-0 md:group-hover/gallery:opacity-100"
           >
             <ZoomIn className="size-4.5" aria-hidden />
           </button>
@@ -127,7 +127,7 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
       </div>
 
       {count > 1 && (
-        <div className="hide-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+        <div className="hide-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
           {photos.map((photo, i) => (
             <button
               key={photo}

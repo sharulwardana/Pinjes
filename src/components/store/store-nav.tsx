@@ -33,8 +33,8 @@ export function StoreNav({ awaitingCheck }: { awaitingCheck: number }) {
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
   return (
-    <nav aria-label="Kelola toko" className="-mx-4 md:mx-0">
-      <ul className="hide-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 md:flex-col md:gap-1 md:overflow-visible md:px-0">
+    <nav aria-label="Kelola toko" className="-mx-3 xs:-mx-4 md:mx-0">
+      <ul className="hide-scrollbar flex gap-2 overflow-x-auto px-3 pb-1 xs:px-4 md:flex-col md:gap-1 md:overflow-visible md:px-0">
         {items.map((item) => {
           const active = isActive(item);
           const Icon = item.icon;

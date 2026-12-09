@@ -1,38 +1,78 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { errorMessage, fetchApi } from "@/lib/client-api";
 
-interface ApiError extends Error {
-  fieldErrors?: Record<string, string[]>;
+export interface StoreDocumentItem {
+  id: string;
+  type: "STOREFRONT_PHOTO" | "BUSINESS_LICENSE" | "OTHER";
+  filePath: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
 }
 
 export function useUpdateStoreSettings() {
   const router = useRouter();
 
   return useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
-      const res = await fetch("/api/store/settings", {
+    mutationFn: (data: Record<string, unknown>) =>
+      fetchApi("/api/store/settings", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        const firstFieldError = Object.values(json.errors ?? {}).flat()[0] as string | undefined;
-        const err = new Error(firstFieldError || json.message || "Gagal menyimpan") as ApiError;
-        err.fieldErrors = json.errors;
-        throw err;
-      }
-      return json;
-    },
+      }),
     onSuccess: () => {
       toast.success("Pengaturan toko berhasil disimpan!");
       router.refresh();
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Gagal menyimpan pengaturan");
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal menyimpan pengaturan"));
+    },
+  });
+}
+
+export function useStoreDocuments() {
+  return useQuery({
+    queryKey: ["store", "documents"],
+    queryFn: () => fetchApi<StoreDocumentItem[]>("/api/store/documents"),
+  });
+}
+
+export function useAddStoreDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { type: StoreDocumentItem["type"]; fileId: string }) =>
+      fetchApi<StoreDocumentItem>("/api/store/documents", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      toast.success("Dokumen verifikasi ditambahkan.");
+      queryClient.invalidateQueries({ queryKey: ["store", "documents"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal menambahkan dokumen"));
+    },
+  });
+}
+
+export function useDeleteStoreDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      fetchApi(`/api/store/documents?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      toast.success("Dokumen dihapus.");
+      queryClient.invalidateQueries({ queryKey: ["store", "documents"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(errorMessage(err, "Gagal menghapus dokumen"));
     },
   });
 }

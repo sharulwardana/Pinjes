@@ -3,6 +3,7 @@ import { db, TX_OPTIONS } from "../db";
 import { audit } from "../audit";
 import { AppError } from "../errors";
 import { serializeSetting, SETTING_KEYS, type Settings } from "../settings";
+import { EXPIRING_STATUSES } from "@/features/booking/status";
 import type { RequestMeta } from "./auth";
 
 export async function getPendingDeposits() {
@@ -134,13 +135,17 @@ export async function rejectDeposit(adminId: string, depositId: string, reason: 
 }
 
 export async function getAdminOverview() {
+  const now = new Date();
   const [usersCount, activeStoresCount, activeProductsCount, activeBookingsCount, completedBookingsCount, depositAgg] =
     await Promise.all([
       db.user.count({ where: { deletedAt: null } }),
       db.store.count({ where: { status: "ACTIVE", deletedAt: null } }),
       db.product.count({ where: { status: "ACTIVE", deletedAt: null } }),
       db.booking.count({
-        where: { status: { in: ["PENDING_PAYMENT", "PAYMENT_SUBMITTED", "PAYMENT_CONFIRMED", "READY_FOR_PICKUP", "RENTED", "RETURNED"] } },
+        where: {
+          status: { in: ["PENDING_PAYMENT", "PAYMENT_SUBMITTED", "PAYMENT_CONFIRMED", "READY_FOR_PICKUP", "RENTED", "RETURNED"] },
+          NOT: { status: { in: EXPIRING_STATUSES }, paymentDueAt: { lt: now } },
+        },
       }),
       db.booking.count({ where: { status: "COMPLETED" } }),
       db.store.aggregate({ where: { deletedAt: null }, _sum: { depositBalance: true } }),
@@ -199,6 +204,11 @@ export async function toggleReviewVisibility(
     if (!review) throw new AppError("Ulasan tidak ditemukan.", 404);
 
     await tx.review.update({ where: { id: reviewId }, data: { isHidden: hidden } });
+
+    await tx.product.updateMany({
+      where: { id: review.productId },
+      data: { lockVersion: { increment: 1 } },
+    });
 
     const agg = await tx.review.aggregate({
       where: { productId: review.productId, isHidden: false },

@@ -23,7 +23,7 @@ export default async function FavoritesPage() {
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center rounded-4xl border border-dashed border-line bg-surface/60 px-5 py-20 text-center">
-          <span className="grid size-16 place-items-center rounded-full bg-rose-50 text-rose-600 ring-1 ring-rose-200">
+          <span className="grid size-16 place-items-center rounded-full bg-danger/10 text-danger ring-1 ring-danger/25">
             <Heart className="size-7" aria-hidden />
           </span>
           <p className="mt-5 font-display text-2xl font-bold tracking-tight text-ink">Belum ada barang favorit</p>

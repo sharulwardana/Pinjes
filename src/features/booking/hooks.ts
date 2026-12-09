@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { CreateBookingInput } from "./schemas";
-import { errorMessage, fetchApi } from "@/lib/client-api";
+import { errorMessage, fetchApi, uploadFileRequest } from "@/lib/client-api";
 
 export function useCreateBooking() {
   const router = useRouter();
@@ -36,24 +36,14 @@ export function useUploadPayment() {
       senderName: string;
       method?: "BANK_TRANSFER" | "QRIS";
     }) => {
-      // 1. Upload file
-      const fd = new FormData();
-      fd.append("kind", "payment-proof");
-      fd.append("file", data.file);
-
-      const upRes = await fetch("/api/files/upload", {
-        method: "POST",
-        body: fd,
-      });
-      const upJson = await upRes.json();
-      if (!upRes.ok) throw new Error(upJson.message || "Gagal upload bukti pembayaran");
+      const uploaded = await uploadFileRequest(data.file, "payment-proof");
 
       // 2. Hubungkan ke pesanan
       return fetchApi("/api/bookings/payment", {
         method: "POST",
         body: JSON.stringify({
           bookingId: data.bookingId,
-          fileId: upJson.data.path,
+          fileId: uploaded.path,
           senderName: data.senderName,
           method: data.method ?? "BANK_TRANSFER",
         }),
@@ -96,10 +86,10 @@ export function useUpdateBookingStatus() {
   const router = useRouter();
 
   return useMutation({
-    mutationFn: ({ bookingId, status }: { bookingId: string; status: string }) =>
+    mutationFn: ({ bookingId, status, reason }: { bookingId: string; status: string; reason?: string }) =>
       fetchApi("/api/bookings/status", {
         method: "POST",
-        body: JSON.stringify({ bookingId, status }),
+        body: JSON.stringify({ bookingId, status, ...(reason ? { reason } : {}) }),
       }),
     onSuccess: () => {
       toast.success("Status pesanan berhasil diperbarui.");

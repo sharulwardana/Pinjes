@@ -24,7 +24,7 @@ export const env = {
     return path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.UPLOAD_DIR ?? "storage/uploads");
   },
   get uploadMaxBytes() {
-    const mb = Number(process.env.UPLOAD_MAX_MB ?? "5");
-    return (Number.isFinite(mb) && mb > 0 ? mb : 5) * 1024 * 1024;
+    const mb = Number(process.env.UPLOAD_MAX_MB ?? "4");
+    return (Number.isFinite(mb) && mb > 0 ? mb : 4) * 1024 * 1024;
   },
 };

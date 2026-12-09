@@ -117,6 +117,7 @@ export const POST = route({ auth: true }, async ({ req, user, meta }) => {
           referenceType: "BOOKING",
           referenceId: booking.id,
           description: `Pengembalian biaya layanan atas pembatalan pesanan #${booking.code}`,
+          createdById: user.id,
         },
       });
     }

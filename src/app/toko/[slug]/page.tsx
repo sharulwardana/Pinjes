@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Clock, ExternalLink, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
+import { ChevronRight, Clock, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
 import { getStorePublicProfile } from "@/server/services/products";
 import { initials, whatsappUrl } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductImage } from "@/components/product-image";
+import { MapView } from "@/components/maps/map-view";
+import { GoogleMapsLink } from "@/components/maps/google-maps-link";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -25,14 +27,10 @@ export default async function StorePublicPage({ params }: Props) {
   if (!store) notFound();
 
   const waLink = store.whatsapp
-    ? whatsappUrl(store.whatsapp, `Halo ${store.name}, saya melihat profil toko Anda di PinjeS.`)
+    ? whatsappUrl(store.whatsapp, `Halo ${store.name}, saya melihat profil tokomu di PinjeS.`)
     : null;
 
   const hasCoords = store.latitude != null && store.longitude != null;
-  const delta = 0.008;
-  const mapUrl = hasCoords
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${store.longitude! - delta},${store.latitude! - delta},${store.longitude! + delta},${store.latitude! + delta}&layer=mapnik&marker=${store.latitude},${store.longitude}`
-    : null;
 
   return (
     <div className="shell space-y-10 pb-12 pt-4 md:pt-8">
@@ -118,21 +116,20 @@ export default async function StorePublicPage({ params }: Props) {
               </dl>
             </div>
 
-            {mapUrl && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
+            {hasCoords && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-ink">Lokasi toko</span>
-                  <a
-                    href={`https://www.openstreetmap.org/?mlat=${store.latitude}&mlon=${store.longitude}#map=16/${store.latitude}/${store.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
-                  >
-                    Buka peta <ExternalLink className="size-3" aria-hidden />
-                  </a>
+                  <GoogleMapsLink lat={store.latitude!} lng={store.longitude!} />
                 </div>
-                <div className="h-48 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
-                  <iframe title={`Peta ${store.name}`} src={mapUrl} className="size-full border-0" loading="lazy" />
+                <div className="h-56 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
+                  <MapView
+                    mode="view"
+                    lat={store.latitude!}
+                    lng={store.longitude!}
+                    title={`Peta ${store.name}`}
+                    className="size-full"
+                  />
                 </div>
               </div>
             )}

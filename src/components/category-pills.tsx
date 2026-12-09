@@ -20,7 +20,7 @@ export function CategoryPills({ items, activeSlug }: CategoryPillsProps) {
   return (
     <nav
       aria-label="Kategori"
-      className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
+      className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
     >
       {items.map((c) => {
         const isActive = c.slug === undefined ? !activeSlug : activeSlug === c.slug;

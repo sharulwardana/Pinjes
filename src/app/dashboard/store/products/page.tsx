@@ -12,7 +12,7 @@ export const metadata = { title: "Daftar Barang | PinjeS" };
 
 const PRODUCT_STATUS: Record<string, { label: string; className: string }> = {
   ACTIVE: { label: "Aktif", className: "bg-brand-soft text-brand" },
-  DRAFT: { label: "Draf", className: "bg-amber-100 text-amber-900" },
+  DRAFT: { label: "Draf", className: "bg-warning/20 text-ink ring-1 ring-inset ring-warning/35" },
   INACTIVE: { label: "Nonaktif", className: "bg-line text-muted" },
 };
 
@@ -58,7 +58,7 @@ export default async function StoreProductsPage({
       </div>
 
       {allProducts.length > 0 && (
-        <nav aria-label="Filter status barang" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <nav aria-label="Filter status barang" className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
           {TABS.map((t) => {
             const count =
               t.value === "all"

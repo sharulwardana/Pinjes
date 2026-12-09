@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Minus, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import { useCreateBooking } from "@/features/booking/hooks";
 import { useAuth } from "@/features/auth/hooks";
 import { Button } from "@/components/ui/button";
 import { AnimatedNumber } from "@/components/animated-number";
-import { eachDateKey, parseDateKey, toDateKey, todayKey } from "@/lib/dates";
+import { eachDateKey, isDateKey, parseDateKey, toDateKey, todayKey } from "@/lib/dates";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,11 @@ interface BookingFormProps {
   maxRentalDays?: number;
   canAcceptOrders?: boolean;
   unavailableReason?: string;
+  isOwnStore?: boolean;
+  viewerIsAdmin?: boolean;
+  initialStart?: string;
+  initialEnd?: string;
+  initialQty?: number;
 }
 
 type DayStatus = "available" | "booked" | "blocked" | "past";
@@ -51,18 +56,24 @@ export function BookingForm({
   maxRentalDays = 30,
   canAcceptOrders = true,
   unavailableReason,
+  isOwnStore = false,
+  viewerIsAdmin = false,
+  initialStart,
+  initialEnd,
+  initialQty = 1,
 }: BookingFormProps) {
-  const { user } = useAuth();
   const router = useRouter();
+  const { user } = useAuth();
   const createBooking = useCreateBooking();
 
-  const [today] = useState(() => todayKey());
-  const lastKey = addDays(today, LOOKAHEAD_DAYS);
+  const today = useMemo(() => todayKey(), []);
+  const lastKey = useMemo(() => addDays(today, LOOKAHEAD_DAYS - 1), [today]);
 
-  const [month, setMonth] = useState(() => ({
-    y: Number(today.slice(0, 4)),
-    m: Number(today.slice(5, 7)) - 1,
-  }));
+  const [month, setMonth] = useState(() => {
+    const validInit = initialStart && isDateKey(initialStart) && initialStart >= today ? initialStart : today;
+    const d = parseDateKey(validInit);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() };
+  });
 
   const {
     data: calendarDays,
@@ -70,13 +81,12 @@ export function BookingForm({
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["product-calendar", productId, today, lastKey],
+    queryKey: ["product-calendar", productId, today],
     queryFn: async () => {
-      const qs = new URLSearchParams({ productId, from: today, to: lastKey });
-      const res = await fetch(`/api/products/calendar?${qs.toString()}`);
+      const res = await fetch(`/api/products/calendar?productId=${productId}&from=${today}&to=${lastKey}`);
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Gagal memuat kalender");
-      return json.data.days as CalendarDay[];
+      if (!res.ok) throw new Error(json.message);
+      return json.data as CalendarDay[];
     },
     staleTime: 60_000,
   });
@@ -89,9 +99,21 @@ export function BookingForm({
     return map;
   }, [calendarDays]);
 
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [start, setStart] = useState(() =>
+    initialStart && isDateKey(initialStart) && initialStart >= today ? initialStart : "",
+  );
+  const [end, setEnd] = useState(() =>
+    initialEnd &&
+    initialStart &&
+    isDateKey(initialStart) &&
+    isDateKey(initialEnd) &&
+    initialEnd >= initialStart &&
+    initialStart >= today
+      ? initialEnd
+      : "",
+  );
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(() => Math.max(1, Math.min(stock, initialQty || 1)));
   const [customerNote, setCustomerNote] = useState("");
 
   const maxAvailableQty = useMemo(() => {
@@ -106,6 +128,8 @@ export function BookingForm({
   }, [start, end, stock, dayMap]);
 
   const effectiveQty = Math.min(quantity, maxAvailableQty);
+  const roleBlocked = isOwnStore || viewerIsAdmin;
+  const effectiveAccept = canAcceptOrders && !roleBlocked;
 
   const pick = (key: string) => {
     if (dayMap.get(key)?.status !== "available") return;
@@ -153,11 +177,17 @@ export function BookingForm({
   };
 
   const submit = () => {
-    if (!canAcceptOrders) return;
+    if (!effectiveAccept) return;
     if (!user) {
       toast.error("Silakan masuk terlebih dahulu.");
-      const currentPath = typeof window !== "undefined" ? window.location.pathname : "";
-      router.push(`/login?next=${encodeURIComponent(currentPath)}`);
+      const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+      const sp = new URLSearchParams();
+      if (start) sp.set("start", start);
+      if (end) sp.set("end", end);
+      if (effectiveQty > 1) sp.set("qty", String(effectiveQty));
+      const qs = sp.toString();
+      const targetNext = qs ? `${pathname}?${qs}` : pathname;
+      router.push(`/login?next=${encodeURIComponent(targetNext)}`);
       return;
     }
     if (!start || !end) {
@@ -202,37 +232,71 @@ export function BookingForm({
     });
 
   const presets = [1, 3, 7].filter((d) => d >= minRentalDays && d <= maxRentalDays);
+  const previewEnd = start && !end && hoveredKey && hoveredKey >= start ? hoveredKey : end;
 
   return (
     <div className="space-y-5">
-      {!canAcceptOrders && (
-        <div className="flex gap-2.5 rounded-2xl bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 ring-1 ring-amber-200">
+      {isOwnStore && (
+        <div className="flex gap-2.5 rounded-2xl bg-brand-soft/60 p-3.5 text-xs leading-relaxed text-ink ring-1 ring-brand/20">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <p>Ini adalah barang dari tokomu sendiri. Kamu tidak bisa memesan barang milikmu sendiri.</p>
+        </div>
+      )}
+
+      {!isOwnStore && viewerIsAdmin && (
+        <div className="flex gap-2.5 rounded-2xl bg-canvas p-3.5 text-xs leading-relaxed text-muted ring-1 ring-line">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>Akun admin hanya dapat meninjau halaman ini dan tidak bisa membuat pesanan sewa.</p>
+        </div>
+      )}
+
+      {!roleBlocked && !canAcceptOrders && (
+        <div className="flex gap-2.5 rounded-2xl bg-warning/10 p-3.5 text-xs leading-relaxed text-ink ring-1 ring-warning/30">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <p>{unavailableReason ?? "Toko ini belum siap menerima pesanan baru saat ini."}</p>
         </div>
       )}
 
-      {presets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium text-muted">Cepat:</span>
-          {presets.map((d) => (
-            <button
-              key={d}
-              type="button"
-              disabled={isLoading || isError}
-              onClick={() => applyPreset(d)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs font-semibold transition active:scale-95",
-                days === d
-                  ? "border-ink bg-ink text-canvas"
-                  : "border-line bg-canvas text-ink hover:border-ink",
-              )}
-            >
-              {d} hari
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {presets.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-medium text-muted">Cepat:</span>
+            {presets.map((d) => (
+              <button
+                key={d}
+                type="button"
+                disabled={isLoading || isError}
+                onClick={() => applyPreset(d)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-semibold transition active:scale-95",
+                  days === d
+                    ? "border-ink bg-ink text-canvas"
+                    : "border-line bg-canvas text-ink hover:border-ink",
+                )}
+              >
+                {d} hari
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+
+        {start && (
+          <button
+            type="button"
+            onClick={() => {
+              setStart("");
+              setEnd("");
+              setHoveredKey(null);
+            }}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-muted transition hover:text-ink"
+          >
+            <RotateCcw className="size-3" aria-hidden />
+            Reset tanggal
+          </button>
+        )}
+      </div>
 
       <div className="rounded-3xl bg-canvas p-3 ring-1 ring-line ml:p-4">
         <div className="mb-3 flex items-center justify-between">
@@ -280,7 +344,10 @@ export function BookingForm({
               ))}
             </div>
 
-            <div className={cn("mt-1 grid grid-cols-7 gap-y-1 transition-opacity", isLoading && "opacity-50")}>
+            <div
+              onMouseLeave={() => setHoveredKey(null)}
+              className={cn("mt-1 grid grid-cols-7 gap-y-1 transition-opacity", isLoading && "opacity-50")}
+            >
               {cells.map((key, i) => {
                 if (!key) return <span key={`blank-${i}`} />;
 
@@ -290,20 +357,21 @@ export function BookingForm({
                 const isStart = key === start;
                 const isEnd = key === end;
                 const isEdge = isStart || isEnd;
-                const inRange = Boolean(start && end && key > start && key < end);
+                const inRange = Boolean(start && previewEnd && key > start && key < previewEnd);
+                const isPreviewEnd = Boolean(start && !end && hoveredKey && key === hoveredKey && available);
                 const isToday = key === today;
 
-                // Garis latar yang menyambungkan tanggal awal sampai akhir
                 const strip = inRange
                   ? "bg-brand-soft"
-                  : isStart && end
+                  : isStart && previewEnd && previewEnd > start
                     ? "bg-linear-to-r from-transparent from-50% to-brand-soft to-50%"
-                    : isEnd
+                    : isEnd || isPreviewEnd
                       ? "bg-linear-to-l from-transparent from-50% to-brand-soft to-50%"
                       : "";
 
                 let cls = "text-muted/40";
                 if (isEdge) cls = "bg-ink text-canvas";
+                else if (isPreviewEnd) cls = "bg-brand-soft text-brand ring-1 ring-brand";
                 else if (inRange) cls = "text-brand";
                 else if (available) cls = "text-ink hover:bg-surface hover:ring-1 hover:ring-ink";
                 else if (st === "booked" || st === "blocked") cls = "text-muted/50 line-through";
@@ -314,15 +382,24 @@ export function BookingForm({
                       type="button"
                       disabled={!available}
                       onClick={() => pick(key)}
+                      onMouseEnter={() => available && setHoveredKey(key)}
                       aria-label={`${longDate(key)}${st === "booked" || st === "blocked" ? ", tidak tersedia" : ""}`}
                       aria-pressed={isEdge}
                       className={cn(
-                        "aspect-square w-full max-w-11 rounded-full text-sm font-semibold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                        "relative aspect-square w-full max-w-11 rounded-full text-sm font-semibold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
                         isToday && !isEdge && "ring-1 ring-signal",
                         cls,
                       )}
                     >
                       {Number(key.slice(8))}
+                      {stock > 1 && available && entry && entry.remaining < stock && !isEdge && (
+                        <span
+                          aria-hidden
+                          className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[9px] font-bold leading-none text-warning"
+                        >
+                          {entry.remaining}
+                        </span>
+                      )}
                     </button>
                   </div>
                 );
@@ -348,7 +425,7 @@ export function BookingForm({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              onClick={() => setQuantity(Math.max(1, effectiveQty - 1))}
               disabled={effectiveQty <= 1}
               aria-label="Kurangi jumlah unit"
               className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-ink disabled:opacity-40"
@@ -358,7 +435,7 @@ export function BookingForm({
             <span className="w-6 text-center font-display text-base font-bold tabular-nums">{effectiveQty}</span>
             <button
               type="button"
-              onClick={() => setQuantity((q) => Math.min(maxAvailableQty, q + 1))}
+              onClick={() => setQuantity(Math.min(maxAvailableQty, effectiveQty + 1))}
               disabled={effectiveQty >= maxAvailableQty}
               aria-label="Tambah jumlah unit"
               className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-ink disabled:opacity-40"
@@ -436,13 +513,17 @@ export function BookingForm({
         variant="signal"
         className="h-14 w-full text-base"
         onClick={submit}
-        disabled={!canAcceptOrders || createBooking.isPending || !start || !end || days <= 0}
+        disabled={!effectiveAccept || createBooking.isPending || !start || !end || days <= 0}
       >
-        {!canAcceptOrders
-          ? "Belum menerima pesanan"
-          : createBooking.isPending
-            ? "Memproses..."
-            : "Sewa sekarang"}
+        {isOwnStore
+          ? "Barang milikmu sendiri"
+          : viewerIsAdmin
+            ? "Mode pratinjau admin"
+            : !canAcceptOrders
+              ? "Belum menerima pesanan"
+              : createBooking.isPending
+                ? "Memproses..."
+                : "Sewa sekarang"}
       </Button>
     </div>
   );

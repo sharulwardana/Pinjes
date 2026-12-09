@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarOff, ImagePlus, Trash2, X } from "lucide-react";
+import { ArrowLeft, CalendarOff, ImagePlus, Star, Trash2, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -32,6 +32,7 @@ function AvailabilityBlockSection({ productId }: { productId: string }) {
   const { data: blockedDates, isLoading } = useProductBlockedDates(productId);
   const toggleBlock = useToggleProductBlock(productId);
   const [date, setDate] = useState(() => todayKey());
+  const [endDate, setEndDate] = useState(() => todayKey());
   const [note, setNote] = useState("");
   const [type, setType] = useState<"MAINTENANCE" | "BLOCKED">("MAINTENANCE");
 
@@ -43,21 +44,39 @@ function AvailabilityBlockSection({ productId }: { productId: string }) {
           Blokir Jadwal Perawatan
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Tutup tanggal tertentu secara manual agar barang tidak bisa dipesan saat servis atau tidak tersedia.
+          Tutup satu hari atau rentang tanggal agar barang tidak bisa dipesan saat servis atau tidak tersedia.
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
         <div className="space-y-1.5">
           <Label htmlFor="block-date" className="text-xs font-semibold text-muted">
-            Tanggal
+            Tanggal mulai
           </Label>
           <Input
             id="block-date"
             type="date"
             min={todayKey()}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setDate(next);
+              if (endDate && next && endDate < next) {
+                setEndDate(next);
+              }
+            }}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="block-end-date" className="text-xs font-semibold text-muted">
+            Sampai tanggal
+          </Label>
+          <Input
+            id="block-end-date"
+            type="date"
+            min={date || todayKey()}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
@@ -81,11 +100,17 @@ function AvailabilityBlockSection({ productId }: { productId: string }) {
             disabled={toggleBlock.isPending || !date}
             onClick={() =>
               toggleBlock.mutate(
-                { date, blocked: true, type, note: note.trim() || undefined },
+                {
+                  date,
+                  endDate: endDate && endDate > date ? endDate : undefined,
+                  blocked: true,
+                  type,
+                  note: note.trim() || undefined,
+                },
                 { onSuccess: () => setNote("") },
               )
             }
-            className="h-12 w-full sm:w-auto"
+            className="h-12 w-full lg:w-auto"
           >
             {toggleBlock.isPending ? "Memproses..." : "Blokir tanggal"}
           </Button>
@@ -188,6 +213,15 @@ function EditProductForm({ id, product }: EditProductFormProps) {
     setValue("photos", newPhotos, { shouldValidate: true });
   };
 
+  const makeCover = (index: number) => {
+    if (index === 0) return;
+    const next = [...photos];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    setPhotos(next);
+    setValue("photos", next, { shouldValidate: true });
+  };
+
   const onSubmit = (data: CreateProductInput) => {
     updateMut.mutate({ id, data });
   };
@@ -210,8 +244,8 @@ function EditProductForm({ id, product }: EditProductFormProps) {
 
         {product.status !== "INACTIVE" && (
           confirmDeactivate ? (
-            <div className="flex items-center gap-2 rounded-full bg-red-50 p-1.5 pl-4 ring-1 ring-red-200">
-              <span className="text-xs font-semibold text-red-900">Yakin nonaktifkan?</span>
+            <div className="flex items-center gap-2 rounded-full bg-danger/10 p-1.5 pl-4 ring-1 ring-danger/25">
+              <span className="text-xs font-semibold text-danger">Yakin nonaktifkan?</span>
               <Button
                 type="button"
                 variant="destructive"
@@ -255,7 +289,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
         <div className="space-y-2">
           <Label htmlFor="name">Nama Barang</Label>
           <Input id="name" {...register("name")} disabled={updateMut.isPending} />
-          {errors.name && <p className="text-xs text-red-600">{errors.name.message as string}</p>}
+          {errors.name && <p className="text-xs text-danger">{errors.name.message as string}</p>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -273,7 +307,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
                 </option>
               ))}
             </select>
-            {errors.category && <p className="text-xs text-red-600">{errors.category.message as string}</p>}
+            {errors.category && <p className="text-xs text-danger">{errors.category.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -300,7 +334,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
             {...register("description")}
             disabled={updateMut.isPending}
           />
-          {errors.description && <p className="text-xs text-red-600">{errors.description.message as string}</p>}
+          {errors.description && <p className="text-xs text-danger">{errors.description.message as string}</p>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -312,7 +346,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
               {...register("pricePerDay")}
               disabled={updateMut.isPending}
             />
-            {errors.pricePerDay && <p className="text-xs text-red-600">{errors.pricePerDay.message as string}</p>}
+            {errors.pricePerDay && <p className="text-xs text-danger">{errors.pricePerDay.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -323,13 +357,13 @@ function EditProductForm({ id, product }: EditProductFormProps) {
               {...register("deposit")}
               disabled={updateMut.isPending}
             />
-            {errors.deposit && <p className="text-xs text-red-600">{errors.deposit.message as string}</p>}
+            {errors.deposit && <p className="text-xs text-danger">{errors.deposit.message as string}</p>}
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="stock">Stok Unit Tersedia</Label>
             <Input id="stock" type="number" {...register("stock")} disabled={updateMut.isPending} />
-            {errors.stock && <p className="text-xs text-red-600">{errors.stock.message as string}</p>}
+            {errors.stock && <p className="text-xs text-danger">{errors.stock.message as string}</p>}
           </div>
         </div>
 
@@ -343,7 +377,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
               {...register("minRentalDays")}
               disabled={updateMut.isPending}
             />
-            {errors.minRentalDays && <p className="text-xs text-red-600">{errors.minRentalDays.message as string}</p>}
+            {errors.minRentalDays && <p className="text-xs text-danger">{errors.minRentalDays.message as string}</p>}
           </div>
 
           <div className="space-y-2">
@@ -355,7 +389,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
               {...register("maxRentalDays")}
               disabled={updateMut.isPending}
             />
-            {errors.maxRentalDays && <p className="text-xs text-red-600">{errors.maxRentalDays.message as string}</p>}
+            {errors.maxRentalDays && <p className="text-xs text-danger">{errors.maxRentalDays.message as string}</p>}
           </div>
         </div>
 
@@ -368,12 +402,12 @@ function EditProductForm({ id, product }: EditProductFormProps) {
             {...register("rentalTerms")}
             disabled={updateMut.isPending}
           />
-          {errors.rentalTerms && <p className="text-xs text-red-600">{errors.rentalTerms.message as string}</p>}
+          {errors.rentalTerms && <p className="text-xs text-danger">{errors.rentalTerms.message as string}</p>}
         </div>
 
         <div className="space-y-3 border-t border-line pt-6">
           <div className="flex items-center justify-between">
-            <Label>Foto Barang (Min 1, Maks 5)</Label>
+            <Label>Foto Barang (Min 1, Maks 5 • maks. 4 MB/foto)</Label>
             <span className="text-xs text-muted">{photos.length}/5 foto</span>
           </div>
 
@@ -381,22 +415,36 @@ function EditProductForm({ id, product }: EditProductFormProps) {
             {photos.map((photo, i) => (
               <div
                 key={photo}
-                className="group relative size-24 overflow-hidden rounded-2xl border border-line bg-canvas shadow-xs"
+                className="relative size-28 overflow-hidden rounded-2xl border border-line bg-canvas shadow-xs"
               >
-                <ProductImage path={photo} alt="" className="size-full object-cover" />
+                <ProductImage path={photo} alt={`Foto barang ${i + 1}`} className="size-full object-cover" />
                 <button
                   type="button"
-                  aria-label="Hapus foto"
-                  className="absolute inset-0 flex items-center justify-center bg-ink/60 text-canvas opacity-0 transition group-hover:opacity-100"
+                  aria-label={`Hapus foto ${i + 1}`}
+                  className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-ink/85 text-canvas shadow transition hover:bg-danger"
                   onClick={() => removePhoto(i)}
                 >
-                  <X className="size-5" />
+                  <X className="size-3.5" />
                 </button>
+                {i === 0 ? (
+                  <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-ink/85 px-2 py-0.5 text-[0.625rem] font-semibold text-canvas">
+                    <Star className="size-2.5 fill-signal text-signal" aria-hidden />
+                    Sampul
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => makeCover(i)}
+                    className="absolute bottom-1.5 left-1.5 rounded-full bg-surface/90 px-2 py-0.5 text-[0.625rem] font-semibold text-ink shadow backdrop-blur transition hover:bg-surface"
+                  >
+                    Jadikan sampul
+                  </button>
+                )}
               </div>
             ))}
 
             {photos.length < 5 && (
-              <label className="flex size-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line bg-canvas text-muted transition hover:border-ink hover:text-ink">
+              <label className="flex size-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line bg-canvas text-muted transition hover:border-ink hover:text-ink">
                 <ImagePlus className="size-6" />
                 <span className="text-[0.6875rem] font-semibold">Upload</span>
                 <input
@@ -409,7 +457,7 @@ function EditProductForm({ id, product }: EditProductFormProps) {
               </label>
             )}
           </div>
-          {errors.photos && <p className="text-xs text-red-600">{errors.photos.message as string}</p>}
+          {errors.photos && <p className="text-xs text-danger">{errors.photos.message as string}</p>}
         </div>
 
         <div className="flex gap-3 border-t border-line pt-6">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { errorMessage, fetchApi } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
 
 export function RejectPaymentBtn({ bookingId }: { bookingId: string }) {
@@ -14,24 +15,21 @@ export function RejectPaymentBtn({ bookingId }: { bookingId: string }) {
   async function submit() {
     setError("");
     if (reason.trim().length < 3) {
-      setError("Tulis alasan penolakan.");
+      setError("Tulis alasan penolakan minimal 3 karakter.");
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/bookings/payment/reject", {
+      await fetchApi("/api/bookings/payment/reject", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookingId, reason: reason.trim() }),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(json.message ?? "Gagal menolak pembayaran.");
-        return;
-      }
+      setOpen(false);
+      setReason("");
       router.refresh();
-    } catch {
-      setError("Koneksi bermasalah. Coba lagi.");
+    } catch (err) {
+      setError(errorMessage(err, "Gagal menolak pembayaran."));
     } finally {
       setLoading(false);
     }
@@ -39,14 +37,18 @@ export function RejectPaymentBtn({ bookingId }: { bookingId: string }) {
 
   if (!open) {
     return (
-      <Button variant="outline" className="w-full rounded-full" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        className="w-full rounded-full border-danger/30 text-danger hover:bg-danger/10"
+        onClick={() => setOpen(true)}
+      >
         Tolak pembayaran
       </Button>
     );
   }
 
   return (
-    <div className="w-full space-y-2 rounded-2xl bg-canvas p-3 ring-1 ring-line">
+    <div className="w-full space-y-2.5 rounded-2xl bg-canvas p-3.5 ring-1 ring-line">
       <textarea
         value={reason}
         onChange={(e) => setReason(e.target.value)}
@@ -56,7 +58,11 @@ export function RejectPaymentBtn({ bookingId }: { bookingId: string }) {
         aria-label="Alasan penolakan pembayaran"
         className="w-full resize-none rounded-xl border border-line bg-surface p-2.5 text-xs text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none"
       />
-      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-danger">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button
           size="sm"
@@ -71,7 +77,10 @@ export function RejectPaymentBtn({ bookingId }: { bookingId: string }) {
           size="sm"
           variant="outline"
           className="rounded-full text-xs"
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            setOpen(false);
+            setError("");
+          }}
           disabled={loading}
         >
           Batal

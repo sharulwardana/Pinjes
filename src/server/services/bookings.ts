@@ -44,12 +44,23 @@ export async function createBooking(
   const serviceFee = settings.service_fee;
 
   const result = await db.$transaction(async (tx) => {
-    // 1. Kunci produk lebih dulu supaya dua pemesan tidak lolos bersamaan.
-    const locked = await tx.product.updateMany({
+    // 1. Kunci produk dan toko agar stok harian & saldo deposit tidak lolos bersamaan.
+    const lockedProduct = await tx.product.updateMany({
       where: { id: productId },
       data: { lockVersion: { increment: 1 } },
     });
-    if (locked.count === 0) throw new AppError("Barang tidak ditemukan.", 404);
+    if (lockedProduct.count === 0) throw new AppError("Barang tidak ditemukan.", 404);
+
+    const productMeta = await tx.product.findUnique({
+      where: { id: productId },
+      select: { storeId: true },
+    });
+    if (!productMeta) throw new AppError("Barang tidak ditemukan.", 404);
+
+    await tx.store.updateMany({
+      where: { id: productMeta.storeId },
+      data: { lockVersion: { increment: 1 } },
+    });
 
     const product = await tx.product.findUnique({
       where: { id: productId },
@@ -96,6 +107,12 @@ export async function createBooking(
     const total = lineTotal + product.securityDeposit * quantity;
     const code = `PJ-${nanoid()}`;
 
+    const nowMs = Date.now();
+    const windowDueMs = nowMs + settings.payment_window_hours * 60 * 60 * 1000;
+    // Batas waktu bayar tidak boleh melebihi akhir hari selesai sewa (23:59:59 WIB = 16:59:59 UTC).
+    const rentalEndMs = end.getTime() + 17 * 60 * 60 * 1000 - 1;
+    const dueMs = Math.max(nowMs + 5 * 60 * 1000, Math.min(windowDueMs, rentalEndMs));
+
     // 4. Simpan booking dan data pembayarannya
     const booking = await tx.booking.create({
       data: {
@@ -110,7 +127,7 @@ export async function createBooking(
         platformFee: serviceFee, // dipotong dari deposit toko, bukan dari pelanggan
         total,
         customerNote: customerNote?.trim() || null,
-        paymentDueAt: new Date(Date.now() + settings.payment_window_hours * 60 * 60 * 1000),
+        paymentDueAt: new Date(dueMs),
         items: {
           create: {
             productId: product.id,

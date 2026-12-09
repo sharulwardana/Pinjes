@@ -35,13 +35,16 @@ export const POST = route({ auth: true }, async ({ req, user, meta }) => {
       where: { id: input.bookingId },
       include: {
         payment: true,
-        store: { select: { ownerId: true, whatsapp: true, name: true } },
+        store: { select: { ownerId: true, whatsapp: true, name: true, status: true, deletedAt: true } },
       },
     });
 
     if (!booking) throw new AppError("Pesanan tidak ditemukan.", 404);
     if (booking.customerId !== user.id) {
-      throw new AppError("Anda tidak memiliki akses ke pesanan ini.", 403);
+      throw new AppError("Kamu tidak memiliki akses ke pesanan ini.", 403);
+    }
+    if (booking.store.deletedAt || booking.store.status !== "ACTIVE") {
+      throw new AppError("Toko ini sedang tidak aktif menerima pembayaran.", 409);
     }
     if (!booking.payment) {
       throw new AppError("Data pembayaran tidak ditemukan.", 400);

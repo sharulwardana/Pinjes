@@ -1,11 +1,12 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { Prisma, type RoleKey } from "@prisma/client";
 import { ZodError, type ZodType } from "zod";
 import { env } from "./env";
 import { AppError, ForbiddenError, UnauthorizedError, ValidationError } from "./errors";
 import { logger } from "./logger";
-import { hit, RATE_LIMITS, type RateLimitRule } from "./rate-limit";
+import { hitDistributed, RATE_LIMITS, type RateLimitRule } from "./rate-limit";
 import { getCurrentUser, getRequestMeta } from "./session";
 import { getSettings } from "./settings";
 import type { RequestMeta, SessionUser } from "./services/auth";
@@ -138,14 +139,23 @@ export function route<P>(options: Options, handler: (ctx: any) => Promise<Respon
       if ((options.auth || options.roles) && !user) throw new UnauthorizedError();
       if (options.roles && user && !options.roles.includes(user.role)) throw new ForbiddenError();
 
+      const uaHash = createHash("sha256")
+        .update(meta.userAgent || "unknown")
+        .digest("hex")
+        .slice(0, 12);
+      const clientKey = user?.id ?? meta.ip ?? `ua:${uaHash}`;
+
       if (mutating) {
         const settings = await getSettings();
-        if (settings.maintenance_mode && user?.role !== "ADMIN" && !req.nextUrl.pathname.startsWith("/api/auth/")) {
+        const path = req.nextUrl.pathname;
+        const allowedInMaintenance = path === "/api/auth/login" || path === "/api/auth/logout";
+        if (settings.maintenance_mode && user?.role !== "ADMIN" && !allowedInMaintenance) {
           throw new AppError("PinjeS sedang dalam pemeliharaan. Coba lagi beberapa saat lagi.", 503, "MAINTENANCE");
         }
         const rule = options.rateLimit ?? RATE_LIMITS.mutation;
-        const who = user?.id ?? meta.ip ?? "anon";
-        hit(`${rule.key ?? "mut"}:${who}`, rule);
+        await hitDistributed(`${rule.key ?? "mut"}:${clientKey}`, rule);
+      } else if (options.rateLimit) {
+        await hitDistributed(`${options.rateLimit.key ?? "get"}:${clientKey}`, options.rateLimit);
       }
 
       const params = ((await ctx?.params) ?? {}) as P;

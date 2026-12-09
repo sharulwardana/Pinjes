@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ShoppingBag, Store } from "lucide-react";
+import { Eye, EyeOff, ShoppingBag, Store } from "lucide-react";
 import { useRegister } from "@/features/auth/hooks";
 import { registerSchema, type RegisterInput } from "@/features/auth/schemas";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,10 @@ const ACCOUNT_TYPES = [
   { value: "owner", label: "Pemilik toko", icon: Store },
 ] as const;
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="text-sm text-red-600">
+    <p id={id} role="alert" className="text-sm text-danger">
       {message}
     </p>
   );
@@ -29,6 +29,7 @@ function FieldError({ message }: { message?: string }) {
 
 function RegisterForm() {
   const registerMut = useRegister();
+  const [showPassword, setShowPassword] = useState(false);
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || undefined;
 
@@ -91,10 +92,12 @@ function RegisterForm() {
                 id="name"
                 autoComplete="name"
                 placeholder="Budi Santoso"
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? "name-error" : undefined}
                 {...register("name")}
                 disabled={registerMut.isPending}
               />
-              <FieldError message={errors.name?.message} />
+              <FieldError id="name-error" message={errors.name?.message} />
             </div>
 
             <div className="space-y-2">
@@ -104,23 +107,41 @@ function RegisterForm() {
                 type="email"
                 autoComplete="email"
                 placeholder="nama@email.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "email-error" : undefined}
                 {...register("email")}
                 disabled={registerMut.isPending}
               />
-              <FieldError message={errors.email?.message} />
+              <FieldError id="email-error" message={errors.email?.message} />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Minimal 8 karakter"
-                {...register("password")}
-                disabled={registerMut.isPending}
-              />
-              <FieldError message={errors.password?.message} />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="Minimal 8 karakter"
+                  className="pr-11"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "password-error password-hint" : "password-hint"}
+                  {...register("password")}
+                  disabled={registerMut.isPending}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
+                  className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:text-ink"
+                >
+                  {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                </button>
+              </div>
+              <p id="password-hint" className="text-xs text-muted">
+                Minimal 8 karakter dengan kombinasi huruf dan angka.
+              </p>
+              <FieldError id="password-error" message={errors.password?.message} />
             </div>
 
             <Button type="submit" size="lg" className="w-full" disabled={registerMut.isPending}>

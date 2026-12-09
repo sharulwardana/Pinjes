@@ -11,6 +11,9 @@ import { ReviewForm } from "@/components/review-form";
 import { CopyButton } from "@/components/copy-button";
 import { ProductImage } from "@/components/product-image";
 import { StatusTimeline } from "@/components/status-timeline";
+import { PaymentCountdown } from "@/components/payment-countdown";
+import { MapView } from "@/components/maps/map-view";
+import { GoogleMapsLink } from "@/components/maps/google-maps-link";
 import { BOOKING_STATUS_META, type BookingStatus, type Tone } from "@/features/booking/status";
 import { formatDateRange, formatDateTime, formatRupiah } from "@/lib/format";
 import { whatsappUrl } from "@/lib/utils";
@@ -103,10 +106,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
               <div>
                 <h2 className="font-display text-2xl font-bold tracking-tight text-ink">Bayar langsung ke toko</h2>
                 {booking.paymentDueAt && (
-                  <p className="mt-2 flex items-center gap-2 text-sm text-muted">
-                    <Clock className="size-4 shrink-0" aria-hidden />
-                    Batas waktu: <span className="font-semibold text-ink">{formatDateTime(booking.paymentDueAt)} WIB</span>
-                  </p>
+                  <PaymentCountdown
+                    dueAt={booking.paymentDueAt.toISOString()}
+                    formattedDue={formatDateTime(booking.paymentDueAt)}
+                  />
                 )}
               </div>
 
@@ -174,11 +177,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
           )}
 
           {status === "PAYMENT_SUBMITTED" && (
-            <div className="flex gap-3 rounded-3xl bg-sky-50 p-5 text-sky-900 ring-1 ring-sky-200">
-              <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <div className="flex gap-3 rounded-3xl bg-info/10 p-5 text-ink ring-1 ring-info/25">
+              <Clock className="mt-0.5 size-5 shrink-0 text-info" aria-hidden />
               <div>
-                <p className="font-semibold">Pembayaran sedang diverifikasi</p>
-                <p className="mt-1 text-sm">Pemilik toko sedang mengecek bukti transfer Anda. Harap tunggu.</p>
+                <p className="font-semibold">Pembayaran sedang diperiksa</p>
+                <p className="mt-1 text-sm text-muted">Pemilik toko sedang mengecek bukti transfer dari kamu. Harap tunggu.</p>
               </div>
             </div>
           )}
@@ -192,14 +195,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
 
           {status === "COMPLETED" && (
             <div className="space-y-4">
-              <div className="flex gap-3 rounded-3xl bg-green-50 p-5 text-green-900 ring-1 ring-green-200">
-                <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <div className="flex gap-3 rounded-3xl bg-success/10 p-5 text-ink ring-1 ring-success/25">
+                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
                 <div>
                   <p className="font-semibold">Sewa selesai</p>
-                  <p className="mt-1 text-sm">
+                  <p className="mt-1 text-sm text-muted">
                     {booking.review
                       ? "Terima kasih, ulasanmu sudah tersimpan."
-                      : "Pesanan ini telah selesai. Anda dapat memberikan ulasan untuk barang yang Anda sewa."}
+                      : "Pesanan ini telah selesai. Kamu dapat memberikan ulasan untuk barang yang kamu sewa."}
                   </p>
                 </div>
               </div>
@@ -249,14 +252,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
               </div>
               <div className="flex gap-3">
                 <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
-                <div>
-                  <dt className="text-muted">Ambil dan kembalikan di</dt>
-                  <dd className="font-semibold text-ink">
-                    <Link href={`/toko/${booking.store.slug}`} className="hover:underline">
-                      {booking.store.name}
-                    </Link>
-                  </dd>
-                  {booking.store.address && <dd className="text-muted">{booking.store.address}</dd>}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div>
+                    <dt className="text-muted">Ambil dan kembalikan di</dt>
+                    <dd className="font-semibold text-ink">
+                      <Link href={`/toko/${booking.store.slug}`} className="hover:underline">
+                        {booking.store.name}
+                      </Link>
+                    </dd>
+                    {booking.store.address && <dd className="text-muted">{booking.store.address}</dd>}
+                  </div>
+                  {booking.store.latitude != null && booking.store.longitude != null && (
+                    <div className="space-y-2.5 pt-1">
+                      <div className="h-48 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
+                        <MapView
+                          mode="view"
+                          lat={booking.store.latitude}
+                          lng={booking.store.longitude}
+                          title={`Lokasi ${booking.store.name}`}
+                          className="size-full"
+                        />
+                      </div>
+                      <GoogleMapsLink lat={booking.store.latitude} lng={booking.store.longitude} variant="pill" />
+                    </div>
+                  )}
                 </div>
               </div>
             </dl>

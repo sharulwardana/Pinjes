@@ -3,14 +3,22 @@ import { db } from "@/server/db";
 import { expireOverdueBookings } from "@/server/services/bookings";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, MessageCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProductImage } from "@/components/product-image";
 import { ConfirmPaymentBtn } from "@/components/confirm-payment-btn";
 import { RejectPaymentBtn } from "@/components/reject-payment-btn";
+import { CancelOrderBtn } from "@/components/cancel-order-btn";
 import { StatusTransitionBtn } from "@/components/status-transition-btn";
-import { BOOKING_STATUS_META, type BookingStatus, type Tone } from "@/features/booking/status";
+import { StatusTimeline } from "@/components/status-timeline";
+import {
+  BOOKING_STATUS_META,
+  STORE_CANCELLABLE,
+  type BookingStatus,
+  type Tone,
+} from "@/features/booking/status";
 import { formatDate, formatDateTime, formatDateRange, formatRupiah } from "@/lib/format";
+import { whatsappUrl } from "@/lib/utils";
 
 const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning" | "destructive" | "info"> = {
   neutral: "outline",
@@ -31,7 +39,11 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
     where: { code: p.code, store: { ownerId: user.id } },
     include: {
       customer: true,
-      items: true,
+      items: {
+        include: {
+          product: { select: { slug: true } },
+        },
+      },
       payment: { include: { proofs: { orderBy: { createdAt: "desc" } } } },
     },
   });
@@ -42,6 +54,22 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
   const meta = BOOKING_STATUS_META[status];
   const latestProof = booking.payment?.proofs[0];
   const isPdf = latestProof?.filePath.toLowerCase().endsWith(".pdf");
+  const customerWaLink = booking.customer.phone
+    ? whatsappUrl(
+        booking.customer.phone,
+        `Halo ${booking.customer.name}, terkait pesanan #${booking.code} di PinjeS.`,
+      )
+    : null;
+  const storeCanCancel = (STORE_CANCELLABLE as readonly BookingStatus[]).includes(status);
+  const times = {
+    PENDING_PAYMENT: formatDateTime(booking.createdAt),
+    ...(booking.payment?.submittedAt ? { PAYMENT_SUBMITTED: formatDateTime(booking.payment.submittedAt) } : {}),
+    ...(booking.confirmedAt ? { PAYMENT_CONFIRMED: formatDateTime(booking.confirmedAt) } : {}),
+    ...(booking.readyAt ? { READY_FOR_PICKUP: formatDateTime(booking.readyAt) } : {}),
+    ...(booking.pickedUpAt ? { RENTED: formatDateTime(booking.pickedUpAt) } : {}),
+    ...(booking.returnedAt ? { RETURNED: formatDateTime(booking.returnedAt) } : {}),
+    ...(booking.completedAt ? { COMPLETED: formatDateTime(booking.completedAt) } : {}),
+  };
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -77,9 +105,22 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                 <dt className="text-muted">Email</dt>
                 <dd className="text-ink">{booking.customer.email}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted">No. Telepon / WA</dt>
-                <dd className="font-mono text-ink">{booking.customer.phone || "-"}</dd>
+                <dd className="flex items-center gap-2 font-mono text-ink">
+                  <span>{booking.customer.phone || "-"}</span>
+                  {customerWaLink && (
+                    <a
+                      href={customerWaLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-semibold text-brand transition hover:bg-brand hover:text-accent-foreground"
+                    >
+                      <MessageCircle className="size-3.5" aria-hidden />
+                      Chat WA
+                    </a>
+                  )}
+                </dd>
               </div>
             </dl>
 
@@ -105,7 +146,13 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                 {booking.items.map((item) => (
                   <li key={item.id} className="flex justify-between py-2 text-sm first:pt-0 last:pb-0">
                     <span className="font-medium text-ink">
-                      {item.productName}
+                      {item.product?.slug ? (
+                        <Link href={`/p/${item.product.slug}`} className="underline-offset-4 hover:underline">
+                          {item.productName}
+                        </Link>
+                      ) : (
+                        item.productName
+                      )}
                       {item.quantity > 1 ? ` (${item.quantity} unit)` : ""}
                     </span>
                     <span className="text-muted">
@@ -125,6 +172,11 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               </div>
             )}
           </div>
+
+          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+            <h2 className="font-display text-lg font-bold tracking-tight text-ink">Riwayat Status</h2>
+            <StatusTimeline status={status} times={times} />
+          </div>
         </div>
 
         {/* Kolom Kanan: Status & Verifikasi Pembayaran */}
@@ -139,8 +191,8 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             )}
 
             {status === "PAYMENT_REJECTED" && (
-              <div className="space-y-2 rounded-2xl bg-red-50 p-4 text-sm text-red-900 ring-1 ring-red-200">
-                <p className="font-semibold">Bukti pembayaran telah ditolak.</p>
+              <div className="space-y-2 rounded-2xl bg-danger/10 p-4 text-sm text-ink ring-1 ring-danger/25">
+                <p className="font-semibold text-danger">Bukti pembayaran telah ditolak.</p>
                 <p>Menunggu pelanggan mengunggah ulang bukti transfer yang benar.</p>
                 {booking.payment?.rejectionReason && (
                   <p className="text-xs">
@@ -154,7 +206,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               <div className="space-y-4">
                 <div className="rounded-2xl bg-signal/20 p-4 text-sm text-ink ring-1 ring-signal/50">
                   <p className="font-semibold">Bukti pembayaran baru diunggah!</p>
-                  <p className="mt-0.5 text-xs text-muted">Periksa kesesuaian dana di rekening atau mutasi QRIS Anda.</p>
+                  <p className="mt-0.5 text-xs text-muted">Periksa kesesuaian dana di rekening atau mutasi QRIS tokomu.</p>
                 </div>
 
                 {isPdf ? (
@@ -195,7 +247,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                   )}
                 </dl>
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-col gap-2.5 pt-2">
                   <ConfirmPaymentBtn bookingId={booking.id} />
                   <RejectPaymentBtn bookingId={booking.id} />
                 </div>
@@ -213,7 +265,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
             {status === "READY_FOR_PICKUP" && (
               <div className="space-y-4">
-                <div className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-900 ring-1 ring-sky-200">
+                <div className="rounded-2xl bg-info/10 p-4 text-sm text-ink ring-1 ring-info/25">
                   Barang siap diambil di toko. Tunggu penyewa datang untuk serah terima unit.
                 </div>
                 <StatusTransitionBtn bookingId={booking.id} nextStatus="RENTED" label="Penyewa Sudah Mengambil Barang" />
@@ -222,7 +274,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
             {status === "RENTED" && (
               <div className="space-y-4">
-                <div className="rounded-2xl bg-purple-50 p-4 text-sm text-purple-900 ring-1 ring-purple-200">
+                <div className="rounded-2xl bg-brand-soft/60 p-4 text-sm text-ink ring-1 ring-brand/25">
                   Barang sedang disewa oleh pelanggan hingga {formatDate(booking.endDate)}.
                 </div>
                 <StatusTransitionBtn bookingId={booking.id} nextStatus="RETURNED" label="Barang Sudah Dikembalikan" />
@@ -231,7 +283,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
             {status === "RETURNED" && (
               <div className="space-y-4">
-                <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+                <div className="rounded-2xl bg-warning/15 p-4 text-sm text-ink ring-1 ring-warning/30">
                   Barang telah dikembalikan ke toko. Periksa kondisi kelengkapan unit sebelum menyelesaikan transaksi.
                 </div>
                 <StatusTransitionBtn bookingId={booking.id} nextStatus="COMPLETED" label="Selesaikan Pesanan & Kembalikan Jaminan" />
@@ -239,7 +291,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             )}
 
             {status === "COMPLETED" && (
-              <div className="rounded-2xl bg-green-50 p-4 text-sm text-green-900 ring-1 ring-green-200">
+              <div className="rounded-2xl bg-success/10 p-4 text-sm text-ink ring-1 ring-success/25">
                 Pesanan ini telah selesai sepenuhnya. Uang jaminan diselesaikan sesuai kesepakatan.
               </div>
             )}
@@ -248,6 +300,12 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               <div className="rounded-2xl bg-canvas p-4 text-sm text-muted ring-1 ring-line">
                 Pesanan dibatalkan.
                 {booking.cancelReason ? ` Alasan: ${booking.cancelReason}` : ""}
+              </div>
+            )}
+
+            {storeCanCancel && (
+              <div className="border-t border-line pt-4">
+                <CancelOrderBtn bookingId={booking.id} byStore />
               </div>
             )}
           </div>

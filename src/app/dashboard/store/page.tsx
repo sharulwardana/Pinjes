@@ -5,6 +5,7 @@ import { requireRole } from "@/server/session";
 import { db } from "@/server/db";
 import { ownStoreId } from "@/server/policies";
 import { getSettings } from "@/server/settings";
+import { EXPIRING_STATUSES } from "@/features/booking/status";
 import { formatRupiah } from "@/lib/format";
 import { SubmitStoreBtn } from "@/components/submit-store-btn";
 import { CountUp } from "@/components/motion/count-up";
@@ -87,6 +88,7 @@ export default async function StoreDashboardPage() {
   const user = await requireRole(["STORE_OWNER"]);
   const storeId = ownStoreId(user);
 
+  const now = new Date();
   const [store, settings, activeOrdersCount, awaitingCheckCount, toHandleCount] = await Promise.all([
     db.store.findUnique({
       where: { id: storeId },
@@ -97,6 +99,7 @@ export default async function StoreDashboardPage() {
       where: {
         storeId,
         status: { in: ["PENDING_PAYMENT", "PAYMENT_SUBMITTED", "PAYMENT_CONFIRMED", "READY_FOR_PICKUP", "RENTED"] },
+        NOT: { status: { in: EXPIRING_STATUSES }, paymentDueAt: { lt: now } },
       },
     }),
     db.booking.count({ where: { storeId, status: "PAYMENT_SUBMITTED" } }),

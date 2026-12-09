@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { CreateProductInput } from "./schemas";
 import { PRODUCT_CATEGORIES } from "./schemas";
-import { errorMessage, fetchApi } from "@/lib/client-api";
+import { errorMessage, fetchApi, uploadFileRequest } from "@/lib/client-api";
 
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
@@ -55,17 +55,8 @@ export function useCreateProduct() {
 export function useUploadProductImage() {
   return useMutation({
     mutationFn: async (file: File) => {
-      const fd = new FormData();
-      fd.append("kind", "product");
-      fd.append("file", file);
-
-      const res = await fetch("/api/files/upload", {
-        method: "POST",
-        body: fd,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Gagal upload gambar");
-      return json.data.path as string;
+      const uploaded = await uploadFileRequest(file, "product");
+      return uploaded.path;
     },
     onError: (err: unknown) => {
       toast.error(errorMessage(err, "Gagal upload gambar"));
@@ -137,7 +128,7 @@ export function useToggleProductBlock(productId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { date: string; blocked: boolean; type?: "BLOCKED" | "MAINTENANCE"; note?: string }) =>
+    mutationFn: (input: { date: string; endDate?: string; blocked: boolean; type?: "BLOCKED" | "MAINTENANCE"; note?: string }) =>
       fetchApi(`/api/store/products/${productId}/availability`, {
         method: "POST",
         body: JSON.stringify(input),

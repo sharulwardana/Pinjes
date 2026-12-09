@@ -40,8 +40,14 @@ export const POST = route({ auth: true }, async ({ req, user, meta }) => {
     });
 
     if (existing) {
-      throw new AppError("Anda sudah memberikan ulasan untuk pesanan ini.", 400);
+      throw new AppError("Kamu sudah memberikan ulasan untuk pesanan ini.", 400);
     }
+
+    // Kunci baris produk agar agregasi rating tidak mengalami lost update.
+    await tx.product.updateMany({
+      where: { id: input.productId },
+      data: { lockVersion: { increment: 1 } },
+    });
 
     // 3. Create review
     const review = await tx.review.create({

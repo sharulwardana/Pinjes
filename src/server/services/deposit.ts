@@ -4,6 +4,7 @@ import { db, TX_OPTIONS } from "../db";
 import { audit } from "../audit";
 import { CreateDepositInput } from "@/features/deposit/schemas";
 import { AppError } from "../errors";
+import { todayKey } from "@/lib/dates";
 import type { RequestMeta, SessionUser } from "./auth";
 import { notifyAdmins } from "../notifications";
 import { readUpload } from "../uploads";
@@ -17,7 +18,23 @@ export async function createDepositRequest(user: SessionUser, input: CreateDepos
   }
   const storeId = user.storeId;
 
-  const settings = await getSettings();
+  if (input.transferDate > todayKey()) {
+    throw new AppError("Tanggal transfer tidak boleh di masa depan.", 400, "VALIDATION", {
+      transferDate: ["Tanggal transfer tidak boleh di masa depan."],
+    });
+  }
+
+  const [store, settings] = await Promise.all([
+    db.store.findUnique({ where: { id: storeId }, select: { status: true, deletedAt: true } }),
+    getSettings(),
+  ]);
+  if (!store || store.deletedAt) throw new AppError("Toko tidak ditemukan.", 404);
+  if (store.status === "SUSPENDED") {
+    throw new AppError("Toko sedang dinonaktifkan dan tidak bisa mengajukan top-up.", 403);
+  }
+  if (!settings.admin_bank_account.trim()) {
+    throw new AppError("Rekening tujuan top-up belum diatur oleh admin.", 400);
+  }
   const minimum = settings.minimum_deposit;
   if (Number.isFinite(minimum) && minimum > 0 && input.amount < minimum) {
     throw new AppError(

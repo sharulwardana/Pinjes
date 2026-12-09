@@ -6,11 +6,12 @@ import { AppError } from "../errors";
 import { assertStoreAccess, canStoreAcceptBookings } from "../policies";
 import type { RequestMeta, SessionUser } from "./auth";
 import type { CreateProductInput, SearchInput } from "@/features/products/schemas";
-import { unavailableProductIds } from "./availability";
+import { getDayUsage, unavailableProductIds } from "./availability";
 import { deleteUpload, readUpload, resolveUploadPath } from "../uploads";
 import { getSettings } from "../settings";
 import { slugify } from "@/lib/utils";
-import { isDateKey, parseDateKey, todayKey } from "@/lib/dates";
+import { addDaysKey, isDateKey, parseDateKey, todayKey } from "@/lib/dates";
+import { haversineKm } from "@/lib/geo";
 
 const PAGE_SIZE = 24;
 
@@ -71,6 +72,9 @@ export async function createProduct(
 
   const store = await db.store.findUnique({ where: { id: storeId } });
   if (!store || store.deletedAt) throw new AppError("Toko tidak ditemukan.", 404);
+  if (store.status === "SUSPENDED") {
+    throw new AppError("Toko sedang dinonaktifkan dan tidak bisa menambah barang.", 403);
+  }
 
   if (input.maxRentalDays < input.minRentalDays) {
     throw new AppError("Maksimal hari sewa harus >= minimal hari sewa.", 400);
@@ -129,12 +133,6 @@ export async function updateProduct(
 ) {
   assertStoreAccess(user, storeId);
 
-  const existing = await db.product.findUnique({
-    where: { id: productId, storeId, deletedAt: null },
-    include: { images: { select: { path: true } }, store: { select: { city: true } } },
-  });
-  if (!existing) throw new AppError("Barang tidak ditemukan.", 404);
-
   if (input.maxRentalDays < input.minRentalDays) {
     throw new AppError("Maksimal hari sewa harus >= minimal hari sewa.", 400);
   }
@@ -144,11 +142,35 @@ export async function updateProduct(
     await assertProductPhotos(input.photos, storeId);
   }
 
-  const removedPhotos = input.photos?.length
-    ? existing.images.map((i) => i.path).filter((p) => !input.photos.includes(p))
-    : [];
+  const { updated, removedPhotos } = await db.$transaction(async (tx) => {
+    const existing = await tx.product.findUnique({
+      where: { id: productId, storeId, deletedAt: null },
+      include: { images: { select: { path: true } }, store: { select: { city: true } } },
+    });
+    if (!existing) throw new AppError("Barang tidak ditemukan.", 404);
 
-  const updated = await db.$transaction(async (tx) => {
+    if (input.stock < existing.stock) {
+      const fromKey = todayKey();
+      const usageMap = await getDayUsage(tx, [productId], fromKey, addDaysKey(fromKey, 365));
+      const perDay = usageMap.get(productId);
+      let maxReserved = 0;
+      if (perDay) {
+        for (const qty of perDay.values()) {
+          if (qty > maxReserved) maxReserved = qty;
+        }
+      }
+      if (input.stock < maxReserved) {
+        throw new AppError(
+          `Stok tidak bisa dikurangi di bawah ${maxReserved} unit karena sudah ada pesanan aktif pada tanggal mendatang.`,
+          409,
+        );
+      }
+    }
+
+    const removed = input.photos?.length
+      ? existing.images.map((i) => i.path).filter((p) => !input.photos.includes(p))
+      : [];
+
     if (input.photos?.length) {
       await tx.productImage.deleteMany({ where: { productId } });
       await tx.productImage.createMany({
@@ -170,6 +192,7 @@ export async function updateProduct(
         rentalTerms: input.rentalTerms ?? "",
         status: input.status,
         city: existing.store.city,
+        lockVersion: { increment: 1 },
       },
     });
 
@@ -185,7 +208,7 @@ export async function updateProduct(
       tx,
     );
 
-    return res;
+    return { updated: res, removedPhotos: removed };
   }, TX_OPTIONS);
 
   for (const oldPath of removedPhotos) {
@@ -238,10 +261,21 @@ export async function getAvailableCities(): Promise<string[]> {
 }
 
 export async function searchProducts(input: SearchInput) {
+  const storeWhere: Prisma.StoreWhereInput = { status: "ACTIVE", deletedAt: null };
+  if (
+    input.south !== undefined &&
+    input.north !== undefined &&
+    input.west !== undefined &&
+    input.east !== undefined
+  ) {
+    storeWhere.latitude = { gte: input.south, lte: input.north };
+    storeWhere.longitude = { gte: input.west, lte: input.east };
+  }
+
   const where: Prisma.ProductWhereInput = {
     status: "ACTIVE",
     deletedAt: null,
-    store: { status: "ACTIVE", deletedAt: null },
+    store: storeWhere,
   };
 
   if (input.q) {
@@ -291,6 +325,77 @@ export async function searchProducts(input: SearchInput) {
   }
 
   const skip = (input.page - 1) * PAGE_SIZE;
+  const hasOrigin = input.lat !== undefined && input.lng !== undefined;
+
+  const productInclude = {
+    store: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        city: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        phone: true,
+        whatsapp: true,
+        status: true,
+      },
+    },
+    images: { orderBy: { sortOrder: "asc" as const } },
+    category: { select: { name: true, slug: true } },
+  };
+
+  if (input.sort === "nearest" && hasOrigin) {
+    const candidates = await db.product.findMany({
+      where,
+      select: {
+        id: true,
+        rentalCount: true,
+        store: { select: { latitude: true, longitude: true } },
+      },
+      take: 1000,
+    });
+
+    const ranked = candidates
+      .map((c) => {
+        const km =
+          c.store.latitude != null && c.store.longitude != null
+            ? haversineKm(input.lat!, input.lng!, c.store.latitude, c.store.longitude)
+            : Number.POSITIVE_INFINITY;
+        return { id: c.id, km, rentalCount: c.rentalCount };
+      })
+      .sort((a, b) => a.km - b.km || b.rentalCount - a.rentalCount);
+
+    const total = ranked.length;
+    const pageSlice = ranked.slice(skip, skip + PAGE_SIZE);
+    const pageIds = pageSlice.map((r) => r.id);
+    const rows = pageIds.length
+      ? await db.product.findMany({
+          where: { id: { in: pageIds } },
+          include: productInclude,
+        })
+      : [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    return {
+      items: pageSlice
+        .map((entry) => {
+          const item = byId.get(entry.id);
+          if (!item) return null;
+          return {
+            ...item,
+            deposit: item.securityDeposit,
+            photos: item.images.map((img) => img.path),
+            distanceKm: Number.isFinite(entry.km) ? entry.km : null,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+      total,
+      page: input.page,
+      totalPages: Math.ceil(total / PAGE_SIZE),
+    };
+  }
 
   const [items, total] = await Promise.all([
     db.product.findMany({
@@ -298,24 +403,7 @@ export async function searchProducts(input: SearchInput) {
       orderBy,
       skip,
       take: PAGE_SIZE,
-      include: {
-        store: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            city: true,
-            address: true,
-            latitude: true,
-            longitude: true,
-            phone: true,
-            whatsapp: true,
-            status: true,
-          },
-        },
-        images: { orderBy: { sortOrder: "asc" } },
-        category: { select: { name: true, slug: true } },
-      },
+      include: productInclude,
     }),
     db.product.count({ where }),
   ]);
@@ -325,6 +413,10 @@ export async function searchProducts(input: SearchInput) {
       ...item,
       deposit: item.securityDeposit,
       photos: item.images.map((img) => img.path),
+      distanceKm:
+        hasOrigin && item.store.latitude != null && item.store.longitude != null
+          ? haversineKm(input.lat!, input.lng!, item.store.latitude, item.store.longitude)
+          : null,
     })),
     total,
     page: input.page,
@@ -388,21 +480,29 @@ export async function getProductBySlug(slug: string, viewer?: SessionUser | null
     return null;
   }
 
+  const isOwnStore = viewer?.role === "STORE_OWNER" && viewer.storeId === product.storeId;
+  const viewerIsAdmin = viewer?.role === "ADMIN";
   const hasPaymentSetup = Boolean(product.store.bankAccountNumber || product.store.qrisImagePath);
+  const hasEnoughBalance = canStoreAcceptBookings(product.store.depositBalance, settings.service_fee);
   const canAcceptOrders =
     product.status === "ACTIVE" &&
     product.store.status === "ACTIVE" &&
     hasPaymentSetup &&
-    canStoreAcceptBookings(product.store.depositBalance, settings.service_fee);
+    hasEnoughBalance;
+
+  const { depositBalance: _bal, bankAccountNumber: _acc, qrisImagePath: _qris, ...safeStore } = product.store;
 
   return {
     ...product,
+    store: safeStore,
     deposit: product.securityDeposit,
     categoryName: product.category.name,
     photos: product.images.map((img) => img.path),
     canAcceptOrders,
     hasPaymentSetup,
-    hasEnoughBalance: canStoreAcceptBookings(product.store.depositBalance, settings.service_fee),
+    hasEnoughBalance,
+    isOwnStore,
+    viewerIsAdmin,
   };
 }
 
@@ -483,6 +583,80 @@ export async function getStoreProductBlockedDates(user: SessionUser, storeId: st
   });
 }
 
+export async function setProductDatesBlocked(
+  user: SessionUser,
+  storeId: string,
+  productId: string,
+  dateKeys: string[],
+  blocked: boolean,
+  type: "BLOCKED" | "MAINTENANCE" = "MAINTENANCE",
+  note?: string,
+  meta: RequestMeta = {},
+) {
+  assertStoreAccess(user, storeId);
+  const uniqueKeys = [...new Set(dateKeys)].sort();
+  if (uniqueKeys.length === 0) throw new AppError("Pilih minimal satu tanggal.", 400);
+
+  const today = todayKey();
+  for (const dk of uniqueKeys) {
+    if (!isDateKey(dk) || dk < today) {
+      throw new AppError("Tanggal tidak valid atau sudah lewat.", 400);
+    }
+  }
+
+  return await db.$transaction(async (tx) => {
+    const locked = await tx.product.updateMany({
+      where: { id: productId, storeId, deletedAt: null },
+      data: { lockVersion: { increment: 1 } },
+    });
+    if (locked.count === 0) throw new AppError("Barang tidak ditemukan.", 404);
+
+    if (blocked) {
+      const minKey = uniqueKeys[0];
+      const maxKey = uniqueKeys[uniqueKeys.length - 1];
+      const usageMap = await getDayUsage(tx, [productId], minKey, maxKey);
+      const perDay = usageMap.get(productId);
+      if (perDay) {
+        for (const dk of uniqueKeys) {
+          if ((perDay.get(dk) ?? 0) > 0) {
+            throw new AppError(
+              `Tanggal ${dk} sudah memiliki pesanan aktif dan tidak dapat diblokir.`,
+              409,
+            );
+          }
+        }
+      }
+
+      for (const dk of uniqueKeys) {
+        const date = parseDateKey(dk);
+        await tx.productAvailability.upsert({
+          where: { productId_date: { productId, date } },
+          update: { type, note: note?.trim() || null },
+          create: { productId, date, type, note: note?.trim() || null },
+        });
+      }
+    } else {
+      await tx.productAvailability.deleteMany({
+        where: { productId, date: { in: uniqueKeys.map(parseDateKey) } },
+      });
+    }
+
+    await audit(
+      {
+        actorId: user.id,
+        action: "product.availability_updated",
+        entityType: "Product",
+        entityId: productId,
+        metadata: { dates: uniqueKeys, blocked, type },
+        ipAddress: meta.ip,
+      },
+      tx,
+    );
+
+    return true;
+  }, TX_OPTIONS);
+}
+
 export async function setProductDateBlocked(
   user: SessionUser,
   storeId: string,
@@ -493,43 +667,5 @@ export async function setProductDateBlocked(
   note?: string,
   meta: RequestMeta = {},
 ) {
-  assertStoreAccess(user, storeId);
-  if (!isDateKey(dateKey) || dateKey < todayKey()) {
-    throw new AppError("Tanggal tidak valid atau sudah lewat.", 400);
-  }
-  const product = await db.product.findUnique({
-    where: { id: productId, storeId, deletedAt: null },
-    select: { id: true },
-  });
-  if (!product) throw new AppError("Barang tidak ditemukan.", 404);
-
-  const date = parseDateKey(dateKey);
-
-  return await db.$transaction(async (tx) => {
-    if (blocked) {
-      await tx.productAvailability.upsert({
-        where: { productId_date: { productId, date } },
-        update: { type, note: note?.trim() || null },
-        create: { productId, date, type, note: note?.trim() || null },
-      });
-    } else {
-      await tx.productAvailability.deleteMany({
-        where: { productId, date },
-      });
-    }
-
-    await audit(
-      {
-        actorId: user.id,
-        action: "product.availability_updated",
-        entityType: "Product",
-        entityId: productId,
-        metadata: { date: dateKey, blocked, type },
-        ipAddress: meta.ip,
-      },
-      tx,
-    );
-
-    return true;
-  }, TX_OPTIONS);
+  return setProductDatesBlocked(user, storeId, productId, [dateKey], blocked, type, note, meta);
 }

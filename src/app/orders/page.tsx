@@ -131,7 +131,7 @@ export default async function CustomerOrdersPage({
           <h1 className="text-title mt-3 text-ink">Pesanan saya</h1>
         </div>
         {bookings.length > 0 && (
-          <form action="/orders" method="get" className="flex w-full gap-2 sm:w-auto">
+          <form key={`${activeTab}-${sp.q ?? ""}`} action="/orders" method="get" className="flex w-full gap-2 sm:w-auto">
             {activeTab !== "all" && <input type="hidden" name="tab" value={activeTab} />}
             <input
               name="q"
@@ -140,6 +140,14 @@ export default async function CustomerOrdersPage({
               aria-label="Cari pesanan"
               className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none sm:w-64"
             />
+            {query && (
+              <Link
+                href={activeTab === "all" ? "/orders" : `/orders?tab=${activeTab}`}
+                className="grid h-11 shrink-0 place-items-center rounded-full border border-line px-4 text-xs font-semibold text-muted transition hover:text-ink"
+              >
+                Reset
+              </Link>
+            )}
             <button
               type="submit"
               className="h-11 shrink-0 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
@@ -151,7 +159,7 @@ export default async function CustomerOrdersPage({
       </header>
 
       {bookings.length > 0 && (
-        <nav aria-label="Filter status pesanan" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <nav aria-label="Filter status pesanan" className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
           {tabs.map((t) => {
             const isActive = activeTab === t.value;
             const href = t.value === "all" ? (query ? `/orders?q=${encodeURIComponent(query)}` : "/orders") : `/orders?tab=${t.value}${query ? `&q=${encodeURIComponent(query)}` : ""}`;

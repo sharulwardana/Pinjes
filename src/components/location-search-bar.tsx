@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, MapPin, Search } from "lucide-react";
+import { ArrowRight, LocateFixed, MapPin, Search } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const QUICK_SEARCHES = ["Kamera", "Drone", "Tenda", "PlayStation", "Proyektor", "Speaker"];
@@ -11,6 +12,7 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
+  const [locating, setLocating] = useState(false);
 
   const go = (qVal: string, cityVal = city) => {
     const sp = new URLSearchParams();
@@ -20,6 +22,29 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
     if (c) sp.set("city", c);
     const qs = sp.toString();
     router.push(qs ? `/search?${qs}` : "/search");
+  };
+
+  const goNearMe = () => {
+    if (!("geolocation" in navigator)) {
+      toast.error("Browser belum mendukung akses lokasi.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const sp = new URLSearchParams();
+        if (query.trim()) sp.set("q", query.trim());
+        sp.set("sort", "nearest");
+        sp.set("lat", pos.coords.latitude.toFixed(5));
+        sp.set("lng", pos.coords.longitude.toFixed(5));
+        router.push(`/search?${sp.toString()}`);
+      },
+      () => {
+        setLocating(false);
+        toast.error("Izin lokasi ditolak. Pilih kota atau cari manual.");
+      },
+    );
   };
 
   return (
@@ -70,9 +95,44 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
         </Button>
       </form>
 
-      <div className="mt-4 flex items-center gap-2">
+      {/* Pilihan kota untuk HP & tombol sekitar saya */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {cities.length > 0 && (
+          <div className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 sm:hidden">
+            <MapPin className="size-3.5 shrink-0 text-brand" aria-hidden />
+            <select
+              value={city}
+              onChange={(e) => {
+                setCity(e.target.value);
+                go(query, e.target.value);
+              }}
+              aria-label="Filter kota"
+              className="max-w-40 bg-transparent text-xs font-medium text-ink focus:outline-none"
+            >
+              <option value="">Semua kota</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={goNearMe}
+          disabled={locating}
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-brand transition hover:border-brand disabled:opacity-50"
+        >
+          <LocateFixed className="size-3.5" aria-hidden />
+          {locating ? "Mencari..." : "Terdekat dariku"}
+        </button>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-muted">Sering dicari</span>
-        <div className="hide-scrollbar -mr-4 flex gap-2 overflow-x-auto pr-4">
+        <div className="hide-scrollbar -mr-3 flex gap-2 overflow-x-auto pr-3 xs:-mr-4 xs:pr-4">
           {QUICK_SEARCHES.map((label) => (
             <button
               key={label}
