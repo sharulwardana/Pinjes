@@ -11,8 +11,7 @@ import { registerSchema, type RegisterInput } from "@/features/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Reveal } from "@/components/motion/reveal";
-import { Wordmark } from "@/components/navbar";
+import { AuthShell } from "@/components/auth-shell";
 
 const ACCOUNT_TYPES = [
   { value: "renter", label: "Penyewa", icon: ShoppingBag },
@@ -50,29 +49,8 @@ function RegisterForm() {
   };
 
   return (
-    <div className="grid flex-1 lg:grid-cols-2">
-      {/* Panel merek split-screen, seragam dengan halaman masuk */}
-      <aside className="relative hidden overflow-hidden bg-ink p-12 text-canvas lg:flex lg:flex-col lg:justify-between 2xl:p-16">
-        <div aria-hidden className="hero-glow pointer-events-none absolute inset-0 opacity-60" />
-        <div className="relative">
-          <span className="font-display text-3xl font-bold tracking-tight">pinjes</span>
-        </div>
-        <div className="relative max-w-lg">
-          <p className="text-eyebrow text-signal">Ekosistem rental lokal</p>
-          <p className="text-display mt-5 text-canvas" style={{ fontSize: "clamp(2.5rem, 1rem + 3.6vw, 5rem)" }}>
-            Mulai sewa atau buka tokomu sendiri.
-          </p>
-        </div>
-      </aside>
-
-      {/* Formulir pendaftaran */}
-      <section className="flex items-center justify-center px-5 py-12 md:py-20">
-        <Reveal immediate className="w-full max-w-md">
-          <div className="mb-8 lg:hidden">
-            <Wordmark />
-          </div>
-
-          <h1 className="text-title text-ink">Daftar PinjeS</h1>
+    <AuthShell eyebrow="Ekosistem rental lokal" headline="Mulai sewa atau buka tokomu sendiri.">
+      <h1 className="text-title text-ink">Daftar PinjeS</h1>
           <p className="mt-3 text-base text-muted">Mulai menyewa barang atau daftarkan toko rentalmu di sekitarmu.</p>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
@@ -159,9 +137,7 @@ function RegisterForm() {
               Masuk
             </Link>
           </p>
-        </Reveal>
-      </section>
-    </div>
+    </AuthShell>
   );
 }
 

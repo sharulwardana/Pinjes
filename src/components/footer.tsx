@@ -72,7 +72,7 @@ export async function Footer() {
             {/* Wordmark raksasa sebagai penutup */}
             <p
                 aria-hidden
-                className="select-none whitespace-nowrap text-center font-display font-bold leading-[0.8] tracking-tighter text-canvas/6"
+                className="select-none whitespace-nowrap pb-3 text-center font-display font-bold leading-[0.95] tracking-tighter text-canvas/6"
                 style={{ fontSize: "clamp(5rem, 24vw, 26rem)" }}
             >
                 pinjes
