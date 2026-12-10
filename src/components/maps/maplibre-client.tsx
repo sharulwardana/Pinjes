@@ -116,6 +116,12 @@ export default function MapLibreClient({
       if (!map.isStyleLoaded()) setMapError(true);
     });
 
+    map.on("style.load", () => {
+      for (const id of ["highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us"]) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+    });
+
     map.on("load", () => {
       setMapError(false);
     });

@@ -76,7 +76,7 @@ export function BookingForm({
   });
 
   const {
-    data: calendarDays,
+    data: calendarDays = [],
     isLoading,
     isError,
     refetch,
@@ -86,14 +86,15 @@ export function BookingForm({
       const res = await fetch(`/api/products/calendar?productId=${productId}&from=${today}&to=${lastKey}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.message);
-      return json.data as CalendarDay[];
+      const days = Array.isArray(json.data) ? json.data : json.data?.days;
+      return (Array.isArray(days) ? days : []) as CalendarDay[];
     },
     staleTime: 60_000,
   });
 
   const dayMap = useMemo(() => {
     const map = new Map<string, CalendarDay>();
-    if (calendarDays) {
+    if (Array.isArray(calendarDays)) {
       for (const d of calendarDays) map.set(d.date, d);
     }
     return map;
@@ -104,11 +105,11 @@ export function BookingForm({
   );
   const [end, setEnd] = useState(() =>
     initialEnd &&
-    initialStart &&
-    isDateKey(initialStart) &&
-    isDateKey(initialEnd) &&
-    initialEnd >= initialStart &&
-    initialStart >= today
+      initialStart &&
+      isDateKey(initialStart) &&
+      isDateKey(initialEnd) &&
+      initialEnd >= initialStart &&
+      initialStart >= today
       ? initialEnd
       : "",
   );
@@ -163,7 +164,7 @@ export function BookingForm({
   };
 
   const applyPreset = (presetDays: number) => {
-    if (!calendarDays || presetDays < minRentalDays || presetDays > maxRentalDays) return;
+    if (!Array.isArray(calendarDays) || calendarDays.length === 0 || presetDays < minRentalDays || presetDays > maxRentalDays) return;
     const anchor = start || calendarDays.find((d) => d.status === "available")?.date;
     if (!anchor) return;
     const targetEnd = addDays(anchor, presetDays - 1);
