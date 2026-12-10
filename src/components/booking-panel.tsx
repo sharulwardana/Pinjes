@@ -14,8 +14,8 @@ interface BookingPanelProps {
 }
 
 /**
- * Di layar >= 1024px: kartu biasa (menempel saat di-scroll, diatur oleh halaman).
- * Di bawah itu: bar harga di dasar layar yang membuka form sebagai bottom sheet.
+- Di layar >= 1024px: kartu biasa (menempel saat di-scroll, diatur oleh halaman).
+- Di bawah itu: bar harga di dasar layar yang membuka form sebagai bottom sheet.
  */
 export function BookingPanel({ pricePerDay, productName, children }: BookingPanelProps) {
   const isDesktop = useIsDesktop();
@@ -40,8 +40,8 @@ export function BookingPanel({ pricePerDay, productName, children }: BookingPane
   return (
     <>
       {/* Bar harga, hanya di bawah 1024px */}
-      <div className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md lg:hidden" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="flex items-center justify-between gap-2 rounded-full border border-line bg-surface/90 py-2 pl-3.5 pr-1.5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] backdrop-blur-xl xs:gap-3 xs:pl-5 xs:pr-2">
+      <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md lg:hidden">
+        <div className="flex items-center justify-between gap-2 rounded-full border border-line bg-surface/90 py-2 pl-3.5 pr-1.5 backdrop-blur-xl xs:gap-3 xs:pl-5 xs:pr-2">
           <div className="min-w-0">
             <p className="font-display text-base font-bold leading-none tracking-tight text-ink xs:text-lg">
               {formatRupiah(pricePerDay)}
@@ -81,9 +81,11 @@ export function BookingPanel({ pricePerDay, productName, children }: BookingPane
         aria-label="Pilih tanggal sewa"
         inert={!isDesktop && !open}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-5 pt-3 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)] transition-transform duration-500 ease-out-expo",
+          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-4 pt-3 transition-[transform,opacity,visibility] duration-500 ease-out-expo xs:px-5",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
-          open ? "translate-y-0" : "translate-y-full",
+          open
+            ? "visible translate-y-0 opacity-100 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)]"
+            : "pointer-events-none invisible translate-y-full opacity-0 shadow-none lg:pointer-events-auto lg:visible lg:opacity-100",
           "lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-4xl lg:border lg:border-line lg:p-6 lg:shadow-sm lg:transition-none",
         )}
       >

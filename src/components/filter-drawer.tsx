@@ -67,7 +67,7 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
           aria-haspopup="dialog"
           aria-expanded={drawerOpen}
           aria-controls="filter-drawer"
-          className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-canvas shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)] transition active:scale-95"
+          className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-canvas transition active:scale-95"
         >
           <SlidersHorizontal className="size-4" aria-hidden />
           Filter
@@ -83,8 +83,8 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
         aria-hidden
         onClick={() => setOpen(false)}
         className={cn(
-          "fixed inset-0 z-60 bg-ink/50 backdrop-blur-sm transition-opacity duration-500 lg:hidden",
-          drawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
+          "fixed inset-0 z-60 bg-ink/50 backdrop-blur-sm transition-[opacity,visibility] duration-500 lg:hidden",
+          drawerOpen ? "visible opacity-100" : "pointer-events-none invisible opacity-0",
         )}
       />
 
@@ -95,11 +95,11 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
         aria-label="Filter pencarian"
         inert={!isDesktop && !open}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-4 pt-3 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)] transition-transform duration-500 ease-out-expo xs:px-5",
+          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-4 pt-3 transition-[transform,opacity,visibility] duration-500 ease-out-expo xs:px-5",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
           open
-            ? "visible translate-y-0 opacity-100"
-            : "pointer-events-none invisible translate-y-full opacity-0 lg:pointer-events-auto lg:visible lg:opacity-100",
+            ? "visible translate-y-0 opacity-100 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)]"
+            : "pointer-events-none invisible translate-y-full opacity-0 shadow-none lg:pointer-events-auto lg:visible lg:opacity-100",
           "lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-4xl lg:border lg:border-line lg:p-6 lg:shadow-none lg:transition-none",
         )}
       >
