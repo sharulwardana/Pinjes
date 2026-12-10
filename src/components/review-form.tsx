@@ -69,12 +69,12 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
   }
 
   return (
-    <div className="rounded-3xl bg-surface p-5 ring-1 ring-line md:p-6">
+    <div className="rounded-3xl bg-surface p-4 ring-1 ring-line xs:p-5 md:p-6">
       <h3 className="font-display text-xl font-bold tracking-tight text-ink">Beri ulasan</h3>
       <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-5">
         <fieldset>
           <legend className="text-sm font-semibold text-ink">Penilaian</legend>
-          <div className="mt-2 flex items-center gap-1" role="radiogroup" aria-label="Penilaian bintang">
+          <div className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1 xs:gap-x-1" role="radiogroup" aria-label="Penilaian bintang">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -83,22 +83,22 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
                 aria-checked={rating === n}
                 aria-label={`${n} bintang`}
                 onClick={() => setValue("rating", n, { shouldValidate: true })}
-                className="grid size-11 place-items-center rounded-full transition active:scale-90"
+                className="grid size-10 place-items-center rounded-full transition active:scale-90 xs:size-11"
               >
                 <Star
                   className={cn(
-                    "size-8 transition-colors duration-200",
+                    "size-7 transition-colors duration-200 xs:size-8",
                     n <= rating ? "fill-amber-400 text-amber-400" : "fill-transparent text-line",
                   )}
                   aria-hidden
                 />
               </button>
             ))}
-            <span className="ml-2 text-sm font-medium text-muted" aria-live="polite">
+            <span className="ml-1.5 text-sm font-medium text-muted xs:ml-2" aria-live="polite">
               {RATING_LABEL[rating]}
             </span>
           </div>
-          <input type="hidden" {...register("rating")} />
+          <input type="hidden" {...register("rating", { valueAsNumber: true })} />
           {errors.rating && (
             <p role="alert" className="mt-1 text-xs text-danger">
               {errors.rating.message as string}
@@ -139,7 +139,7 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
               </button>
             </div>
           ) : (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-ink">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink transition focus-within:ring-2 focus-within:ring-brand hover:border-ink">
               <ImagePlus className="size-4 text-muted" aria-hidden />
               {uploadingPhoto ? "Mengunggah..." : "Tambah foto"}
               <input
@@ -147,7 +147,7 @@ export function ReviewForm({ bookingId, productId }: { bookingId: string; produc
                 accept={ACCEPT_IMAGES}
                 onChange={handlePhotoUpload}
                 disabled={uploadingPhoto || submitMut.isPending}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           )}

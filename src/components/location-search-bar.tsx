@@ -48,14 +48,14 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
   };
 
   return (
-    <div className="w-full min-w-0 max-w-2xl">
+    <div className="w-full min-w-0 max-w-2xl 3xl:max-w-3xl">
       <form
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
           go(query);
         }}
-        className="flex w-full min-w-0 flex-wrap items-center gap-1.5 rounded-[1.75rem] border border-line bg-surface p-1.5 pl-3.5 shadow-[0_20px_50px_-24px_rgb(0_0_0/0.35)] transition duration-300 focus-within:border-ink focus-within:shadow-[0_24px_60px_-20px_rgb(0_0_0/0.4)] xs:flex-nowrap xs:gap-2 xs:rounded-full xs:pl-5"
+        className="flex w-full min-w-0 flex-nowrap items-center gap-1.5 rounded-full border border-line bg-surface p-1.5 pl-3.5 shadow-[0_20px_50px_-24px_rgb(0_0_0/0.35)] transition duration-300 focus-within:border-ink focus-within:shadow-[0_24px_60px_-20px_rgb(0_0_0/0.4)] xs:gap-2 xs:pl-5"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Search className="size-4.5 shrink-0 text-muted xs:size-5" aria-hidden />
@@ -66,7 +66,7 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
             placeholder="Mau sewa apa hari ini?"
             aria-label="Cari barang"
             enterKeyHint="search"
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none xs:py-3 xs:text-base"
+            className="w-full min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none xs:py-3 xs:text-base"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
           </div>
         )}
 
-        <Button type="submit" size="default" className="shrink-0 px-3 xs:px-5 ml:h-12 ml:px-7 ml:text-base">
+        <Button type="submit" size="default" className="size-10 shrink-0 p-0 xs:h-11 xs:w-auto xs:px-5 ml:h-12 ml:px-7 ml:text-base">
           <span className="hidden xs:inline">Cari</span>
           <ArrowRight aria-hidden className="size-4" />
         </Button>
@@ -132,7 +132,7 @@ export function LocationSearchBar({ cities = [] }: { cities?: string[] }) {
 
       <div className="mt-3 flex min-w-0 items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-muted">Sering dicari</span>
-        <div className="hide-scrollbar -mr-3 flex min-w-0 flex-1 gap-2 overflow-x-auto pr-3 xs:-mr-4 xs:pr-4">
+        <div className="hide-scrollbar -mr-3 flex min-w-0 flex-1 gap-2 overflow-x-auto pr-3 xs:-mr-4 xs:pr-4 md:mr-0 md:pr-0">
           {QUICK_SEARCHES.map((label) => (
             <button
               key={label}

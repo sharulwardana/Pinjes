@@ -34,7 +34,7 @@ export function StoreNav({ awaitingCheck }: { awaitingCheck: number }) {
 
   return (
     <nav aria-label="Kelola toko" className="-mx-3 xs:-mx-4 md:mx-0">
-      <ul className="hide-scrollbar flex gap-2 overflow-x-auto px-3 pb-1 xs:px-4 md:flex-col md:gap-1 md:overflow-visible md:px-0">
+      <ul className="hide-scrollbar flex gap-2 overflow-x-auto px-3 py-1 xs:px-4 md:flex-col md:gap-1 md:overflow-visible md:p-0">
         {items.map((item) => {
           const active = isActive(item);
           const Icon = item.icon;
@@ -49,7 +49,7 @@ export function StoreNav({ awaitingCheck }: { awaitingCheck: number }) {
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
-                <span>{item.label}</span>
+                <span className="whitespace-nowrap">{item.label}</span>
                 {item.badge ? (
                   <span
                     className={cn(
@@ -58,7 +58,7 @@ export function StoreNav({ awaitingCheck }: { awaitingCheck: number }) {
                     )}
                     aria-label={`${item.badge} perlu diperiksa`}
                   >
-                    {item.badge}
+                    {item.badge > 99 ? "99+" : item.badge}
                   </span>
                 ) : null}
               </Link>

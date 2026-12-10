@@ -56,9 +56,9 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
   const isPdf = latestProof?.filePath.toLowerCase().endsWith(".pdf");
   const customerWaLink = booking.customer.phone
     ? whatsappUrl(
-        booking.customer.phone,
-        `Halo ${booking.customer.name}, terkait pesanan #${booking.code} di PinjeS.`,
-      )
+      booking.customer.phone,
+      `Halo ${booking.customer.name}, terkait pesanan #${booking.code} di PinjeS.`,
+    )
     : null;
   const storeCanCancel = (STORE_CANCELLABLE as readonly BookingStatus[]).includes(status);
   const times = {
@@ -72,17 +72,17 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-6 3xl:max-w-6xl">
       <div>
         <Link
           href="/dashboard/store/orders"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted transition hover:text-ink"
         >
-          <ArrowLeft className="size-3.5" /> Kembali ke daftar pesanan
+          <ArrowLeft className="size-3.5" aria-hidden /> Kembali ke daftar pesanan
         </Link>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-3xl">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2.5 xs:gap-3">
+            <h1 className="wrap-break-word font-display text-2xl font-bold tracking-tight text-ink md:text-3xl">
               Pesanan #{booking.code}
             </h1>
             <Badge variant={TONE_TO_VARIANT[meta.tone]}>{meta.label}</Badge>
@@ -91,30 +91,30 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         {/* Kolom Kiri: Informasi Pelanggan & Sewa */}
         <div className="min-w-0 space-y-6">
-          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+          <div className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Informasi Pelanggan</h2>
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted">Nama Penyewa</dt>
-                <dd className="font-semibold text-ink">{booking.customer.name}</dd>
+            <dl className="space-y-2.5 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted">Nama Penyewa</dt>
+                <dd className="min-w-0 text-right wrap-break-word font-semibold text-ink">{booking.customer.name}</dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted">Email</dt>
-                <dd className="text-ink">{booking.customer.email}</dd>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted">Email</dt>
+                <dd className="min-w-0 break-all text-right text-ink">{booking.customer.email}</dd>
               </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">No. Telepon / WA</dt>
-                <dd className="flex items-center gap-2 font-mono text-ink">
-                  <span>{booking.customer.phone || "-"}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                <dt className="shrink-0 text-muted">No. Telepon / WA</dt>
+                <dd className="flex flex-wrap items-center justify-end gap-2 font-mono text-ink">
+                  <span className="break-all">{booking.customer.phone || "-"}</span>
                   {customerWaLink && (
                     <a
                       href={customerWaLink}
                       target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-semibold text-brand transition hover:bg-brand hover:text-accent-foreground"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-semibold text-brand transition hover:bg-brand hover:text-accent-foreground"
                     >
                       <MessageCircle className="size-3.5" aria-hidden />
                       Chat WA
@@ -128,15 +128,15 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               Jadwal & Barang
             </h3>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between gap-4">
-                <span className="text-muted">Rentang Tanggal</span>
-                <span className="font-semibold text-ink">
+              <div className="flex items-start justify-between gap-3">
+                <span className="shrink-0 text-muted">Rentang Tanggal</span>
+                <span className="min-w-0 text-right font-semibold text-ink">
                   {formatDateRange(booking.startDate, booking.endDate)}
                 </span>
               </div>
-              <div className="flex justify-between gap-4">
-                <span className="text-muted">Durasi Sewa</span>
-                <span className="text-ink">{booking.days} Hari</span>
+              <div className="flex items-start justify-between gap-3">
+                <span className="shrink-0 text-muted">Durasi Sewa</span>
+                <span className="shrink-0 text-ink">{booking.days} Hari</span>
               </div>
             </div>
 
@@ -144,8 +144,8 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
               <h4 className="mb-2 text-xs font-semibold text-muted">Daftar Barang</h4>
               <ul className="divide-y divide-line">
                 {booking.items.map((item) => (
-                  <li key={item.id} className="flex justify-between py-2 text-sm first:pt-0 last:pb-0">
-                    <span className="font-medium text-ink">
+                  <li key={item.id} className="flex items-start justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
+                    <span className="min-w-0 wrap-break-word font-medium text-ink">
                       {item.product?.slug ? (
                         <Link href={`/p/${item.product.slug}`} className="underline-offset-4 hover:underline">
                           {item.productName}
@@ -155,7 +155,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                       )}
                       {item.quantity > 1 ? ` (${item.quantity} unit)` : ""}
                     </span>
-                    <span className="text-muted">
+                    <span className="shrink-0 whitespace-nowrap text-right text-muted tabular-nums">
                       {item.days}h × {formatRupiah(item.pricePerDay)}
                     </span>
                   </li>
@@ -166,14 +166,14 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
             {booking.customerNote && (
               <div className="border-t border-line pt-4">
                 <h4 className="text-xs font-semibold text-muted">Catatan Pelanggan:</h4>
-                <p className="mt-1 rounded-2xl bg-canvas p-3 text-sm text-ink ring-1 ring-line">
+                <p className="mt-1 whitespace-pre-wrap wrap-break-word rounded-2xl bg-canvas p-3 text-sm text-ink ring-1 ring-line">
                   {booking.customerNote}
                 </p>
               </div>
             )}
           </div>
 
-          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+          <div className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Riwayat Status</h2>
             <StatusTimeline status={status} times={times} />
           </div>
@@ -181,7 +181,7 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
 
         {/* Kolom Kanan: Status & Verifikasi Pembayaran */}
         <div className="min-w-0 space-y-6">
-          <div className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+          <div className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">Tindakan Pesanan</h2>
 
             {status === "PENDING_PAYMENT" && (
@@ -213,32 +213,36 @@ export default async function StoreOrderDetailPage({ params }: { params: Promise
                   <a
                     href={`/api/files/${latestProof.filePath}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-2 rounded-2xl bg-canvas p-4 text-sm font-semibold text-ink ring-1 ring-line transition hover:bg-surface"
                   >
-                    <FileText className="size-5 text-brand" />
-                    Buka Bukti Pembayaran (Dokumen PDF)
+                    <FileText className="size-5 shrink-0 text-brand" aria-hidden />
+                    <span>Buka Bukti Pembayaran (Dokumen PDF)</span>
                   </a>
                 ) : (
-                  <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-canvas">
+                  <div className="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-canvas xl:mx-0">
                     <ProductImage path={latestProof.filePath} alt="Bukti Transfer" className="h-auto w-full" />
                   </div>
                 )}
 
-                <dl className="space-y-1.5 rounded-2xl bg-canvas p-4 text-sm ring-1 ring-line">
-                  <div className="flex justify-between">
-                    <dt className="text-muted">Metode</dt>
-                    <dd className="font-semibold text-ink">
+                <dl className="space-y-2 rounded-2xl bg-canvas p-4 text-sm ring-1 ring-line">
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted">Metode</dt>
+                    <dd className="text-right font-semibold text-ink">
                       {booking.payment?.method === "QRIS" ? "QRIS" : "Transfer Bank"}
                     </dd>
                   </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted">Nama Pengirim</dt>
-                    <dd className="font-semibold text-ink">{latestProof.senderName || "-"}</dd>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted">Nama Pengirim</dt>
+                    <dd className="min-w-0 text-right wrap-break-word font-semibold text-ink">
+                      {latestProof.senderName || "-"}
+                    </dd>
                   </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted">Total Pembayaran</dt>
-                    <dd className="font-display text-base font-bold text-ink">{formatRupiah(booking.total)}</dd>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="shrink-0 text-muted">Total Pembayaran</dt>
+                    <dd className="shrink-0 whitespace-nowrap font-display text-base font-bold text-ink tabular-nums">
+                      {formatRupiah(booking.total)}
+                    </dd>
                   </div>
                   {booking.payment && booking.payment.proofs.length > 1 && (
                     <p className="border-t border-line pt-2 text-xs text-muted">

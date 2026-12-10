@@ -57,11 +57,16 @@ const DOC_TYPE_LABEL: Record<"STOREFRONT_PHOTO" | "BUSINESS_LICENSE" | "OTHER", 
 function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose: () => void }) {
   useEffect(() => {
     if (!item) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [item, onClose]);
 
   if (!item) return null;
@@ -73,22 +78,23 @@ function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose
       aria-modal="true"
       aria-label={item.title}
       onClick={onClose}
-      className="fixed inset-0 z-80 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-80 flex items-center justify-center bg-ink/80 p-3 backdrop-blur-sm sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl lg:max-w-3xl 3xl:max-w-4xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <p className="truncate font-display text-base font-bold text-ink">{item.title}</p>
-          <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center justify-between gap-2.5 border-b border-line px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
+          <p className="min-w-0 truncate font-display text-sm font-bold text-ink xs:text-base">{item.title}</p>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <a
               href={href}
               target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-line px-3 text-xs font-semibold text-ink transition hover:border-ink"
+              rel="noopener noreferrer"
+              aria-label="Buka di tab baru"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-line px-2.5 text-xs font-semibold text-ink transition hover:border-ink xs:px-3"
             >
-              Tab baru
+              <span className="hidden xs:inline">Tab baru</span>
               <ExternalLink className="size-3.5" aria-hidden />
             </a>
             <button
@@ -102,7 +108,7 @@ function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose
           </div>
         </div>
 
-        <div className="flex max-h-[78dvh] items-center justify-center overflow-auto bg-canvas p-4">
+        <div className="flex max-h-[78dvh] items-center justify-center overflow-auto bg-canvas p-3 sm:p-4">
           {item.isPdf ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
@@ -115,7 +121,7 @@ function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose
               <a
                 href={href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
               >
                 Buka PDF
@@ -127,7 +133,7 @@ function FilePreviewModal({ item, onClose }: { item: PreviewItem | null; onClose
               path={item.path}
               alt={item.title}
               priority
-              className="max-h-[70dvh] w-auto rounded-2xl object-contain"
+              className="h-auto max-h-[70dvh] w-auto max-w-full rounded-2xl object-contain"
             />
           )}
         </div>
@@ -157,19 +163,22 @@ function ReasonBox({
     <div className="space-y-2 rounded-2xl bg-canvas p-3 ring-1 ring-line">
       <textarea
         value={reason}
-        onChange={(e) => setReason(e.target.value)}
+        onChange={(e) => {
+          setReason(e.target.value);
+          if (error) setError("");
+        }}
         maxLength={300}
         rows={2}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full resize-none rounded-xl border border-line bg-surface p-2.5 text-xs text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none"
+        className="w-full resize-none rounded-xl border border-line bg-surface p-2.5 text-base text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none sm:text-xs"
       />
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant="destructive"
@@ -211,10 +220,10 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
     e.preventDefault();
     setFormError("");
 
-    const service_fee = Number(serviceFeeStr);
-    const minimum_deposit = Number(minimumDepositStr);
-    const low_balance_threshold = Number(lowBalanceStr);
-    const payment_window_hours = Number(paymentWindowStr);
+    const service_fee = serviceFeeStr.trim() === "" ? Number.NaN : Number(serviceFeeStr);
+    const minimum_deposit = minimumDepositStr.trim() === "" ? Number.NaN : Number(minimumDepositStr);
+    const low_balance_threshold = lowBalanceStr.trim() === "" ? Number.NaN : Number(lowBalanceStr);
+    const payment_window_hours = paymentWindowStr.trim() === "" ? Number.NaN : Number(paymentWindowStr);
 
     if (!platformName.trim()) {
       setFormError("Nama platform wajib diisi.");
@@ -252,10 +261,14 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
   };
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="max-w-3xl space-y-6 rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6 3xl:max-w-4xl"
+    >
       <div className="border-b border-line pb-4">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
-          <Settings className="size-5 text-brand" aria-hidden />
+          <Settings className="size-5 shrink-0 text-brand" aria-hidden />
           Pengaturan Platform
         </h2>
         <p className="mt-1 text-xs text-muted">
@@ -265,7 +278,9 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="platform_name" className="text-xs font-semibold text-muted">Nama Platform</Label>
+          <Label htmlFor="platform_name" className="text-xs font-semibold text-muted">
+            Nama Platform
+          </Label>
           <Input
             id="platform_name"
             value={platformName}
@@ -274,9 +289,13 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="support_whatsapp" className="text-xs font-semibold text-muted">WhatsApp Dukungan</Label>
+          <Label htmlFor="support_whatsapp" className="text-xs font-semibold text-muted">
+            WhatsApp Dukungan
+          </Label>
           <Input
             id="support_whatsapp"
+            type="tel"
+            inputMode="tel"
             value={supportWhatsapp}
             onChange={(e) => setSupportWhatsapp(e.target.value)}
             placeholder="6281234567890"
@@ -286,41 +305,53 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="service_fee" className="text-xs font-semibold text-muted">Biaya Layanan (Rp)</Label>
+        <div className="flex flex-col justify-end space-y-1.5">
+          <Label htmlFor="service_fee" className="text-xs font-semibold text-muted">
+            Biaya Layanan (Rp)
+          </Label>
           <Input
             id="service_fee"
             type="number"
+            inputMode="numeric"
             min={0}
             value={serviceFeeStr}
             onChange={(e) => setServiceFeeStr(e.target.value)}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="minimum_deposit" className="text-xs font-semibold text-muted">Minimal Top-up (Rp)</Label>
+        <div className="flex flex-col justify-end space-y-1.5">
+          <Label htmlFor="minimum_deposit" className="text-xs font-semibold text-muted">
+            Minimal Top-up (Rp)
+          </Label>
           <Input
             id="minimum_deposit"
             type="number"
+            inputMode="numeric"
             min={10000}
             value={minimumDepositStr}
             onChange={(e) => setMinimumDepositStr(e.target.value)}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="low_balance_threshold" className="text-xs font-semibold text-muted">Ambang Saldo Rendah</Label>
+        <div className="flex flex-col justify-end space-y-1.5">
+          <Label htmlFor="low_balance_threshold" className="text-xs font-semibold text-muted">
+            Ambang Saldo Rendah
+          </Label>
           <Input
             id="low_balance_threshold"
             type="number"
+            inputMode="numeric"
             min={0}
             value={lowBalanceStr}
             onChange={(e) => setLowBalanceStr(e.target.value)}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="payment_window_hours" className="text-xs font-semibold text-muted">Batas Bayar (Jam)</Label>
+        <div className="flex flex-col justify-end space-y-1.5">
+          <Label htmlFor="payment_window_hours" className="text-xs font-semibold text-muted">
+            Batas Bayar (Jam)
+          </Label>
           <Input
             id="payment_window_hours"
             type="number"
+            inputMode="numeric"
             min={1}
             max={72}
             value={paymentWindowStr}
@@ -333,7 +364,9 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
         <h3 className="text-sm font-bold text-ink">Rekening Bank Tujuan Top-up Deposit</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <Label htmlFor="admin_bank_name" className="text-xs font-semibold text-muted">Nama Bank</Label>
+            <Label htmlFor="admin_bank_name" className="text-xs font-semibold text-muted">
+              Nama Bank
+            </Label>
             <Input
               id="admin_bank_name"
               value={adminBankName}
@@ -342,9 +375,12 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admin_bank_account" className="text-xs font-semibold text-muted">Nomor Rekening</Label>
+            <Label htmlFor="admin_bank_account" className="text-xs font-semibold text-muted">
+              Nomor Rekening
+            </Label>
             <Input
               id="admin_bank_account"
+              inputMode="numeric"
               value={adminBankAccount}
               onChange={(e) => setAdminBankAccount(e.target.value)}
               placeholder="1234567890"
@@ -352,7 +388,9 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admin_bank_account_name" className="text-xs font-semibold text-muted">Atas Nama</Label>
+            <Label htmlFor="admin_bank_account_name" className="text-xs font-semibold text-muted">
+              Atas Nama
+            </Label>
             <Input
               id="admin_bank_account_name"
               value={adminBankAccountName}
@@ -363,11 +401,11 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-line bg-canvas p-4">
-        <div>
+      <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-line bg-canvas p-3.5 xs:items-center xs:p-4">
+        <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <ShieldAlert className="size-4 text-warning" aria-hidden />
-            Mode Pemeliharaan (Maintenance Mode)
+            <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />
+            <span>Mode Pemeliharaan (Maintenance Mode)</span>
           </p>
           <p className="mt-0.5 text-xs text-muted">
             Jika aktif, semua mutasi non-admin (booking, upload, daftar) diblokir sementara dengan status 503.
@@ -377,7 +415,7 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
           type="checkbox"
           checked={maintenanceMode}
           onChange={(e) => setMaintenanceMode(e.target.checked)}
-          className="size-5 accent-brand"
+          className="mt-1 size-5 shrink-0 accent-brand xs:mt-0"
         />
       </label>
 
@@ -387,7 +425,7 @@ function SettingsEditor({ initial }: { initial: AdminSettingsFormValues }) {
         </p>
       )}
 
-      <Button type="submit" size="lg" variant="signal" disabled={updateSettings.isPending}>
+      <Button type="submit" size="lg" variant="signal" disabled={updateSettings.isPending} className="w-full sm:w-auto">
         {updateSettings.isPending ? "Menyimpan..." : "Simpan Pengaturan Platform"}
       </Button>
     </form>
@@ -430,24 +468,26 @@ export default function AdminDashboardPage() {
 
   const tabClass = (active: boolean) =>
     cn(
-      "shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition duration-200 sm:text-sm",
+      "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition duration-200 xs:px-4 sm:text-sm",
       active ? "bg-ink text-canvas shadow-xs" : "text-muted hover:bg-ink/5 hover:text-ink",
     );
 
   const ov = overviewData?.overview;
 
   return (
-    <div className="max-w-6xl space-y-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-ink md:text-4xl">Admin PinjeS</h1>
+    <div className="max-w-6xl space-y-6 xs:space-y-8 3xl:max-w-none">
+      <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 sm:flex-row sm:items-center sm:pb-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink xs:text-3xl md:text-4xl">
+            Admin PinjeS
+          </h1>
           <p className="mt-1 text-sm text-muted">
             Pusat kendali verifikasi toko, deposit, moderasi ulasan, dan pengaturan platform.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" className="rounded-full text-xs font-semibold">
-            <Link href="/" target="_blank">
+        <div className="flex shrink-0 items-center gap-2">
+          <Button asChild variant="outline" className="w-full rounded-full text-xs font-semibold xs:w-auto">
+            <Link href="/" target="_blank" rel="noopener noreferrer">
               Lihat website utama
             </Link>
           </Button>
@@ -458,7 +498,10 @@ export default function AdminDashboardPage() {
       {overviewLoading ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="h-28 animate-pulse rounded-3xl border border-line bg-surface p-4">
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-3xl border border-line bg-surface p-4 last:col-span-2 lg:last:col-span-1"
+            >
               <div className="size-4 rounded bg-line" />
               <div className="mt-3 h-3 w-20 rounded bg-line" />
               <div className="mt-2 h-6 w-24 rounded bg-line" />
@@ -471,13 +514,22 @@ export default function AdminDashboardPage() {
             { icon: Users, label: "Total Pengguna", val: ov.usersCount },
             { icon: Store, label: "Toko Aktif", val: ov.activeStoresCount },
             { icon: Boxes, label: "Barang Aktif", val: ov.activeProductsCount },
-            { icon: ClipboardList, label: "Pesanan Aktif / Selesai", val: `${ov.activeBookingsCount} / ${ov.completedBookingsCount}` },
+            {
+              icon: ClipboardList,
+              label: "Pesanan Aktif / Selesai",
+              val: `${ov.activeBookingsCount} / ${ov.completedBookingsCount}`,
+            },
             { icon: Wallet, label: "Total Deposit Toko", val: formatRupiah(ov.totalDepositBalance) },
           ].map((stat) => (
-            <div key={stat.label} className="rounded-3xl border border-line bg-surface p-4 shadow-xs">
+            <div
+              key={stat.label}
+              className="min-w-0 rounded-3xl border border-line bg-surface p-3.5 shadow-xs last:col-span-2 xs:p-4 lg:last:col-span-1"
+            >
               <stat.icon className="size-4 text-brand" aria-hidden />
               <p className="mt-2 text-xs text-muted">{stat.label}</p>
-              <p className="mt-1 font-display text-xl font-bold tracking-tight text-ink">{stat.val}</p>
+              <p className="mt-1 wrap-break-word font-display text-lg font-bold tracking-tight text-ink tabular-nums xs:text-xl lg:text-lg xl:text-xl">
+                {stat.val}
+              </p>
             </div>
           ))}
         </div>
@@ -486,7 +538,7 @@ export default function AdminDashboardPage() {
       <div
         role="tablist"
         aria-label="Menu Admin"
-        className="hide-scrollbar flex w-full gap-1.5 overflow-x-auto rounded-full bg-surface p-1.5 ring-1 ring-line sm:w-fit"
+        className="hide-scrollbar flex w-full max-w-full gap-1.5 overflow-x-auto rounded-full bg-surface p-1.5 ring-1 ring-line lg:w-fit"
       >
         <button
           role="tab"
@@ -556,168 +608,186 @@ export default function AdminDashboardPage() {
           {storesLoading ? (
             <p className="p-12 text-center text-sm text-muted">Memuat pengajuan toko...</p>
           ) : !stores || stores.length === 0 ? (
-            <div className="rounded-[1.75rem] border border-dashed border-line p-12 text-center text-sm text-muted">
+            <div className="rounded-3xl border border-dashed border-line p-10 text-center text-sm text-muted xs:rounded-[1.75rem] xs:p-12">
               <p className="font-bold text-ink">Tidak ada toko yang menunggu tinjauan</p>
               <p className="mt-1 text-xs text-muted">Pengajuan toko baru akan muncul di sini.</p>
             </div>
           ) : (
-            stores.map((s) => (
-              <article key={s.id} className="space-y-4 rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                  <h2 className="font-display text-xl font-bold tracking-tight text-ink">{s.name}</h2>
-                  <p className="text-xs text-muted">
-                    Diajukan {s.submittedAt ? `${formatDateTime(s.submittedAt)} WIB` : "-"}
-                  </p>
-                </div>
-
-                <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted">Pemilik</dt>
-                    <dd className="font-semibold text-ink">
-                      {s.owner.name} ({s.owner.email})
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted">WhatsApp</dt>
-                    <dd className="font-mono text-ink">{s.whatsapp || "-"}</dd>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-muted">Alamat</dt>
-                    <dd className="text-ink">{[s.address, s.city].filter(Boolean).join(", ") || "-"}</dd>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-muted">Deskripsi</dt>
-                    <dd className="text-ink">{s.description || "-"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted">Rekening</dt>
-                    <dd className="text-ink">
-                      {s.bankAccountNumber
-                        ? `${s.bankName ?? ""} ${s.bankAccountNumber} a.n. ${s.bankAccountName ?? ""}`
-                        : "-"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted">QRIS</dt>
-                    <dd>
-                      {s.qrisImagePath ? (
-                        <button
-                          type="button"
-                          onClick={() => setPreview({ path: s.qrisImagePath!, title: `QRIS — ${s.name}` })}
-                          className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
-                        >
-                          <ImageIcon className="size-3.5" aria-hidden />
-                          Lihat QRIS
-                        </button>
-                      ) : (
-                        "-"
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-
-                {s.documents && s.documents.length > 0 && (
-                  <div className="space-y-2 border-t border-line pt-4">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                      <FileCheck2 className="size-4 text-brand" aria-hidden />
-                      Dokumen verifikasi toko ({s.documents.length})
+            stores.map((s) => {
+              const approvingThis = approveStore.isPending && approveStore.variables === s.id;
+              return (
+                <article
+                  key={s.id}
+                  className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6"
+                >
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                    <h2 className="wrap-break-word font-display text-lg font-bold tracking-tight text-ink xs:text-xl">
+                      {s.name}
+                    </h2>
+                    <p className="shrink-0 text-xs text-muted">
+                      Diajukan {s.submittedAt ? `${formatDateTime(s.submittedAt)} WIB` : "-"}
                     </p>
-                    <div className="flex flex-wrap gap-2">
-                      {s.documents.map((doc) => {
-                        const isPdf =
-                          doc.mimeType === "application/pdf" || doc.filePath.toLowerCase().endsWith(".pdf");
-                        return (
-                          <button
-                            key={doc.id}
-                            type="button"
-                            onClick={() =>
-                              setPreview({
-                                path: doc.filePath,
-                                title: `${DOC_TYPE_LABEL[doc.type]} — ${s.name}`,
-                                isPdf,
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
-                          >
-                            {isPdf ? <FileText className="size-3.5 text-brand" aria-hidden /> : <ImageIcon className="size-3.5 text-brand" aria-hidden />}
-                            {DOC_TYPE_LABEL[doc.type]}
-                          </button>
-                        );
-                      })}
-                    </div>
                   </div>
-                )}
 
-                <div className="border-t border-line pt-4">
-                  {rejectingId === s.id ? (
-                    <ReasonBox
-                      busy={rejectStore.isPending}
-                      placeholder="Alasan penolakan toko..."
-                      submitLabel="Kirim penolakan"
-                      onCancel={() => setRejectingId(null)}
-                      onSubmit={(reason) =>
-                        rejectStore.mutate({ storeId: s.id, reason }, { onSuccess: () => setRejectingId(null) })
-                      }
-                    />
-                  ) : (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="signal"
-                        disabled={busy}
-                        onClick={() => approveStore.mutate(s.id)}
-                        className="rounded-full font-bold text-ink"
-                      >
-                        {approveStore.isPending ? "Menyetujui..." : "Setujui toko"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setRejectingId(s.id)}
-                        className="rounded-full"
-                      >
-                        Tolak
-                      </Button>
+                  <dl className="grid gap-x-8 gap-y-2.5 text-sm sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="text-muted">Pemilik</dt>
+                      <dd className="wrap-break-word font-semibold text-ink">
+                        {s.owner.name}{" "}
+                        <span className="break-all font-normal text-muted">({s.owner.email})</span>
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">WhatsApp</dt>
+                      <dd className="break-all font-mono text-ink">{s.whatsapp || "-"}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="text-muted">Alamat</dt>
+                      <dd className="wrap-break-word text-ink">{[s.address, s.city].filter(Boolean).join(", ") || "-"}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="text-muted">Deskripsi</dt>
+                      <dd className="whitespace-pre-wrap wrap-break-word text-ink">{s.description || "-"}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">Rekening</dt>
+                      <dd className="wrap-break-word text-ink">
+                        {s.bankAccountNumber
+                          ? `${s.bankName ?? ""} ${s.bankAccountNumber} a.n. ${s.bankAccountName ?? ""}`
+                          : "-"}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">QRIS</dt>
+                      <dd>
+                        {s.qrisImagePath ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreview({ path: s.qrisImagePath!, title: `QRIS — ${s.name}` })}
+                            className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
+                          >
+                            <ImageIcon className="size-3.5" aria-hidden />
+                            Lihat QRIS
+                          </button>
+                        ) : (
+                          "-"
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {s.documents && s.documents.length > 0 && (
+                    <div className="space-y-2 border-t border-line pt-4">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                        <FileCheck2 className="size-4 shrink-0 text-brand" aria-hidden />
+                        Dokumen verifikasi toko ({s.documents.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {s.documents.map((doc) => {
+                          const isPdf =
+                            doc.mimeType === "application/pdf" || doc.filePath.toLowerCase().endsWith(".pdf");
+                          return (
+                            <button
+                              key={doc.id}
+                              type="button"
+                              onClick={() =>
+                                setPreview({
+                                  path: doc.filePath,
+                                  title: `${DOC_TYPE_LABEL[doc.type]} — ${s.name}`,
+                                  isPdf,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                            >
+                              {isPdf ? (
+                                <FileText className="size-3.5 shrink-0 text-brand" aria-hidden />
+                              ) : (
+                                <ImageIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
+                              )}
+                              {DOC_TYPE_LABEL[doc.type]}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
-                </div>
-              </article>
-            ))
+
+                  <div className="border-t border-line pt-4">
+                    {rejectingId === s.id ? (
+                      <ReasonBox
+                        busy={rejectStore.isPending}
+                        placeholder="Alasan penolakan toko..."
+                        submitLabel="Kirim penolakan"
+                        onCancel={() => setRejectingId(null)}
+                        onSubmit={(reason) =>
+                          rejectStore.mutate({ storeId: s.id, reason }, { onSuccess: () => setRejectingId(null) })
+                        }
+                      />
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="signal"
+                          disabled={busy}
+                          onClick={() => approveStore.mutate(s.id)}
+                          className="rounded-full font-bold text-ink"
+                        >
+                          {approvingThis ? "Menyetujui..." : "Setujui toko"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setRejectingId(s.id)}
+                          className="rounded-full"
+                        >
+                          Tolak
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })
           )}
         </section>
       )}
 
       {/* Tab 2: Deposit Menunggu */}
       {tab === "deposits" && (
-        <section className="overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-sm">
-          <div className="flex flex-col gap-1 border-b border-line bg-canvas/60 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-display text-base font-bold text-ink">
-              Deposit menunggu verifikasi ({deposits?.length ?? 0})
-            </h2>
-            <span className="text-xs text-muted">
-              Saldo ini dipotong biaya layanan setiap toko mengonfirmasi pesanan.
-            </span>
+        <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm xs:rounded-[1.75rem]">
+          <div className="flex flex-col gap-1 border-b border-line bg-canvas/60 p-4 xs:p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <h2 className="font-display text-base font-bold text-ink">
+                Deposit menunggu verifikasi ({deposits?.length ?? 0})
+              </h2>
+              <p className="text-xs text-muted">
+                Saldo ini dipotong biaya layanan setiap toko mengonfirmasi pesanan.
+              </p>
+            </div>
+            {deposits && deposits.length > 0 && (
+              <span className="shrink-0 text-[0.6875rem] text-muted lg:hidden">Geser tabel ke samping →</span>
+            )}
           </div>
 
           {depositsLoading ? (
-            <div className="p-12 text-center text-sm text-muted">Memuat permohonan deposit...</div>
+            <div className="p-10 text-center text-sm text-muted xs:p-12">Memuat permohonan deposit...</div>
           ) : !deposits || deposits.length === 0 ? (
-            <div className="p-12 text-center text-sm text-muted">
+            <div className="p-10 text-center text-sm text-muted xs:p-12">
               <p className="font-bold text-ink">Tidak ada deposit yang menunggu</p>
               <p className="mt-1 text-xs text-muted">Permohonan top-up dari toko akan muncul di sini.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full min-w-3xl text-xs">
                 <thead>
                   <tr className="border-b border-line bg-canvas/40 text-left text-muted">
-                    <th className="p-4 font-semibold">Waktu (WIB)</th>
-                    <th className="p-4 font-semibold">Toko</th>
-                    <th className="p-4 font-semibold">Jumlah</th>
-                    <th className="p-4 font-semibold">Pengirim</th>
-                    <th className="p-4 font-semibold">Bukti transfer</th>
-                    <th className="p-4 font-semibold">Aksi</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Waktu (WIB)</th>
+                    <th className="px-3 py-3 font-semibold sm:p-4">Toko</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Jumlah</th>
+                    <th className="px-3 py-3 font-semibold sm:p-4">Pengirim</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Bukti transfer</th>
+                    <th className="px-3 py-3 font-semibold sm:p-4">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -725,13 +795,16 @@ export default function AdminDashboardPage() {
                     const sender =
                       [d.senderName, d.senderBank ? `(${d.senderBank})` : null].filter(Boolean).join(" ") || "-";
                     const isPdf = d.proofPath.toLowerCase().endsWith(".pdf");
+                    const approvingThis = approveDeposit.isPending && approveDeposit.variables === d.id;
                     return (
                       <tr key={d.id} className="align-top transition hover:bg-canvas/50">
-                        <td className="p-4 text-muted">{formatDateTime(d.createdAt)}</td>
-                        <td className="p-4 font-bold text-ink">{d.store.name}</td>
-                        <td className="p-4 font-mono text-sm font-bold text-ink">{formatRupiah(d.amount)}</td>
-                        <td className="p-4 text-muted">{sender}</td>
-                        <td className="p-4">
+                        <td className="whitespace-nowrap px-3 py-3 text-muted sm:p-4">{formatDateTime(d.createdAt)}</td>
+                        <td className="px-3 py-3 font-bold text-ink sm:p-4">{d.store.name}</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-sm font-bold text-ink tabular-nums sm:p-4">
+                          {formatRupiah(d.amount)}
+                        </td>
+                        <td className="px-3 py-3 text-muted sm:p-4">{sender}</td>
+                        <td className="whitespace-nowrap px-3 py-3 sm:p-4">
                           <button
                             type="button"
                             onClick={() =>
@@ -743,11 +816,15 @@ export default function AdminDashboardPage() {
                             }
                             className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
                           >
-                            {isPdf ? <FileText className="size-3.5" aria-hidden /> : <ImageIcon className="size-3.5" aria-hidden />}
+                            {isPdf ? (
+                              <FileText className="size-3.5" aria-hidden />
+                            ) : (
+                              <ImageIcon className="size-3.5" aria-hidden />
+                            )}
                             Lihat bukti
                           </button>
                         </td>
-                        <td className="min-w-60 p-4">
+                        <td className="min-w-60 px-3 py-3 sm:p-4">
                           {rejectingId === d.id ? (
                             <ReasonBox
                               busy={rejectDeposit.isPending}
@@ -762,7 +839,7 @@ export default function AdminDashboardPage() {
                               }
                             />
                           ) : (
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                               <Button
                                 size="sm"
                                 variant="signal"
@@ -770,7 +847,7 @@ export default function AdminDashboardPage() {
                                 onClick={() => approveDeposit.mutate(d.id)}
                                 className="rounded-full text-xs font-bold text-ink"
                               >
-                                {approveDeposit.isPending ? "Menyetujui..." : "Setujui"}
+                                {approvingThis ? "Menyetujui..." : "Setujui"}
                               </Button>
                               <Button
                                 size="sm"
@@ -796,23 +873,28 @@ export default function AdminDashboardPage() {
 
       {/* Tab 3: Kelola Semua Toko */}
       {tab === "managed" && (
-        <section className="overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-sm">
-          <div className="border-b border-line bg-canvas/60 p-5">
+        <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm xs:rounded-[1.75rem]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/60 p-4 xs:p-5">
             <h2 className="font-display text-base font-bold text-ink">Daftar Toko Terdaftar</h2>
+            {overviewData && overviewData.stores.length > 0 && (
+              <span className="text-[0.6875rem] text-muted lg:hidden">Geser tabel ke samping →</span>
+            )}
           </div>
           {!overviewData ? (
-            <div className="p-12 text-center text-sm text-muted">Memuat daftar toko...</div>
+            <div className="p-10 text-center text-sm text-muted xs:p-12">Memuat daftar toko...</div>
+          ) : overviewData.stores.length === 0 ? (
+            <div className="p-10 text-center text-sm text-muted xs:p-12">Belum ada toko yang terdaftar.</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full min-w-3xl text-xs">
                 <thead>
                   <tr className="border-b border-line bg-canvas/40 text-left text-muted">
-                    <th className="p-4 font-semibold">Toko</th>
-                    <th className="p-4 font-semibold">Kota</th>
-                    <th className="p-4 font-semibold">Status</th>
-                    <th className="p-4 font-semibold">Deposit</th>
-                    <th className="p-4 font-semibold">Barang / Pesanan</th>
-                    <th className="p-4 font-semibold">Aksi</th>
+                    <th className="px-3 py-3 font-semibold sm:p-4">Toko</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Kota</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Status</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Deposit</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-semibold sm:p-4">Barang / Pesanan</th>
+                    <th className="px-3 py-3 font-semibold sm:p-4">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -820,28 +902,42 @@ export default function AdminDashboardPage() {
                     const badge = STORE_STATUS_BADGE[st.status] ?? { label: st.status, cls: "bg-line text-muted" };
                     return (
                       <tr key={st.id} className="align-top transition hover:bg-canvas/50">
-                        <td className="p-4">
-                          <Link href={`/toko/${st.slug}`} target="_blank" className="font-bold text-ink hover:underline">
+                        <td className="px-3 py-3 sm:p-4">
+                          <Link
+                            href={`/toko/${st.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-ink hover:underline"
+                          >
                             {st.name}
                           </Link>
-                          <p className="text-muted">{st.owner.name} ({st.owner.email})</p>
+                          <p className="mt-0.5 wrap-break-word text-muted">
+                            {st.owner.name} <span className="break-all">({st.owner.email})</span>
+                          </p>
                         </td>
-                        <td className="p-4 text-muted">{st.city || "-"}</td>
-                        <td className="space-y-1 p-4">
-                          <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", badge.cls)}>
+                        <td className="whitespace-nowrap px-3 py-3 text-muted sm:p-4">{st.city || "-"}</td>
+                        <td className="space-y-1 px-3 py-3 sm:p-4">
+                          <span
+                            className={cn(
+                              "inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+                              badge.cls,
+                            )}
+                          >
                             {badge.label}
                           </span>
                           {(st.status === "REJECTED" || st.status === "SUSPENDED") && st.rejectionReason && (
-                            <p className="max-w-52 text-[0.6875rem] leading-snug text-danger">
+                            <p className="max-w-52 wrap-break-word text-[0.6875rem] leading-snug text-danger">
                               Alasan: {st.rejectionReason}
                             </p>
                           )}
                         </td>
-                        <td className="p-4 font-mono font-bold text-ink">{formatRupiah(st.depositBalance)}</td>
-                        <td className="p-4 text-muted">
+                        <td className="whitespace-nowrap px-3 py-3 font-mono font-bold text-ink tabular-nums sm:p-4">
+                          {formatRupiah(st.depositBalance)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-muted sm:p-4">
                           {st._count.products} barang · {st._count.bookings} pesanan
                         </td>
-                        <td className="min-w-52 p-4">
+                        <td className="min-w-52 px-3 py-3 sm:p-4">
                           {rejectingId === `suspend-${st.id}` ? (
                             <ReasonBox
                               busy={toggleStoreStatus.isPending}
@@ -893,91 +989,101 @@ export default function AdminDashboardPage() {
       {tab === "reviews" && (
         <section className="space-y-3">
           {reviewsLoading ? (
-            <div className="p-12 text-center text-sm text-muted">Memuat ulasan...</div>
+            <div className="p-10 text-center text-sm text-muted xs:p-12">Memuat ulasan...</div>
           ) : !reviews || reviews.length === 0 ? (
-            <div className="rounded-[1.75rem] border border-dashed border-line p-12 text-center text-sm text-muted">
+            <div className="rounded-3xl border border-dashed border-line p-10 text-center text-sm text-muted xs:rounded-[1.75rem] xs:p-12">
               Belum ada ulasan dari penyewa.
             </div>
           ) : (
-            reviews.map((rev) => (
-              <article
-                key={rev.id}
-                className={cn(
-                  "flex flex-col justify-between gap-4 rounded-[1.75rem] border border-line bg-surface p-5 shadow-xs sm:flex-row sm:items-center",
-                  rev.isHidden && "opacity-60",
-                )}
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 font-bold text-ink">
-                      <Star className="size-3.5 fill-amber-400 text-amber-400" aria-hidden />
-                      {rev.rating}/5
-                    </span>
-                    <span className="text-muted">·</span>
-                    <Link href={`/p/${rev.product.slug}`} target="_blank" className="font-semibold text-brand hover:underline">
-                      {rev.product.name}
-                    </Link>
-                    <span className="text-muted">({rev.store.name})</span>
-                    {rev.isHidden && (
-                      <span className="rounded-full bg-danger/12 px-2 py-0.5 text-[0.6875rem] font-semibold text-danger">
-                        Disembunyikan
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-ink">{rev.comment}</p>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                    <span>
-                      Oleh {rev.customer.name} ({rev.customer.email}) · {formatDateTime(rev.createdAt)} WIB
-                    </span>
-                    {rev.photoPath && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreview({
-                            path: rev.photoPath!,
-                            title: `Foto Ulasan — ${rev.product.name}`,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
-                      >
-                        <ImageIcon className="size-3.5" aria-hidden />
-                        Lihat foto ulasan
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={toggleReview.isPending}
-                  onClick={() => toggleReview.mutate({ reviewId: rev.id, hidden: !rev.isHidden })}
-                  className="shrink-0 rounded-full text-xs"
-                >
-                  {rev.isHidden ? (
-                    <>
-                      <Eye className="size-3.5" aria-hidden /> Tampilkan
-                    </>
-                  ) : (
-                    <>
-                      <EyeOff className="size-3.5" aria-hidden /> Sembunyikan
-                    </>
+            reviews.map((rev) => {
+              const togglingThis = toggleReview.isPending && toggleReview.variables?.reviewId === rev.id;
+              return (
+                <article
+                  key={rev.id}
+                  className={cn(
+                    "flex flex-col justify-between gap-4 rounded-3xl border border-line bg-surface p-4 shadow-xs xs:rounded-[1.75rem] xs:p-5 sm:flex-row sm:items-center",
+                    rev.isHidden && "opacity-60",
                   )}
-                </Button>
-              </article>
-            ))
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className="inline-flex shrink-0 items-center gap-1 font-bold text-ink">
+                        <Star className="size-3.5 fill-amber-400 text-amber-400" aria-hidden />
+                        {rev.rating}/5
+                      </span>
+                      <span className="text-muted">·</span>
+                      <Link
+                        href={`/p/${rev.product.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="wrap-break-word font-semibold text-brand hover:underline"
+                      >
+                        {rev.product.name}
+                      </Link>
+                      <span className="text-muted">({rev.store.name})</span>
+                      {rev.isHidden && (
+                        <span className="rounded-full bg-danger/12 px-2 py-0.5 text-[0.6875rem] font-semibold text-danger">
+                          Disembunyikan
+                        </span>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap wrap-break-word text-sm text-ink">{rev.comment}</p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                      <span className="wrap-break-word">
+                        Oleh {rev.customer.name} <span className="break-all">({rev.customer.email})</span> ·{" "}
+                        {formatDateTime(rev.createdAt)} WIB
+                      </span>
+                      {rev.photoPath && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreview({
+                              path: rev.photoPath!,
+                              title: `Foto Ulasan — ${rev.product.name}`,
+                            })
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 font-semibold text-brand hover:underline"
+                        >
+                          <ImageIcon className="size-3.5" aria-hidden />
+                          Lihat foto ulasan
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={toggleReview.isPending}
+                    onClick={() => toggleReview.mutate({ reviewId: rev.id, hidden: !rev.isHidden })}
+                    className="w-full shrink-0 rounded-full text-xs sm:w-auto"
+                  >
+                    {togglingThis ? (
+                      "Memproses..."
+                    ) : rev.isHidden ? (
+                      <>
+                        <Eye className="size-3.5" aria-hidden /> Tampilkan
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="size-3.5" aria-hidden /> Sembunyikan
+                      </>
+                    )}
+                  </Button>
+                </article>
+              );
+            })
           )}
         </section>
       )}
 
       {/* Tab 5: Pengaturan Platform */}
-      {tab === "settings" && (
-        settingsLoading || !settings ? (
-          <div className="p-12 text-center text-sm text-muted">Memuat pengaturan platform...</div>
+      {tab === "settings" &&
+        (settingsLoading || !settings ? (
+          <div className="p-10 text-center text-sm text-muted xs:p-12">Memuat pengaturan platform...</div>
         ) : (
           <SettingsEditor initial={settings} />
-        )
-      )}
+        ))}
 
       <FilePreviewModal item={preview} onClose={() => setPreview(null)} />
     </div>

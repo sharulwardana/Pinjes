@@ -38,8 +38,7 @@ export function NotificationsMenu() {
     mutationFn: (id?: string) =>
       fetchApi<unknown>("/api/notifications", {
         method: "POST",
-        headers: id ? { "Content-Type": "application/json" } : undefined,
-        body: id ? JSON.stringify({ id }) : undefined,
+        body: JSON.stringify(id ? { id } : {}),
       }),
     onSuccess: (_data, id) => {
       const now = new Date().toISOString();
@@ -62,7 +61,7 @@ export function NotificationsMenu() {
 
   useEffect(() => {
     if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
+    const onDocClick = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -70,10 +69,10 @@ export function NotificationsMenu() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("pointerdown", onDocClick);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("pointerdown", onDocClick);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
@@ -86,18 +85,18 @@ export function NotificationsMenu() {
   };
 
   return (
-    <div ref={menuRef} className="relative">
+    <div ref={menuRef} className="sm:relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
-        className="relative grid size-10 place-items-center rounded-full text-ink/75 transition duration-200 hover:bg-line/40 hover:text-ink active:scale-95"
+        className="relative grid size-10 place-items-center rounded-full text-ink/75 transition duration-200 hover:bg-line/40 hover:text-ink active:scale-95 xs:size-11"
       >
-        <Bell className="size-5" aria-hidden />
+        <Bell className="size-4.5 xs:size-5" aria-hidden />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-signal text-[0.625rem] font-bold text-ink shadow-xs">
+          <span className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-signal text-[0.625rem] font-bold text-ink shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -107,24 +106,24 @@ export function NotificationsMenu() {
         <div
           role="menu"
           aria-label="Daftar notifikasi"
-          className="fixed inset-x-3 top-18 z-50 rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
+          className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-line bg-surface p-3 shadow-xl transition sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
         >
-          <div className="mb-2 flex items-center justify-between border-b border-line px-2 pb-2">
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-line px-2 pb-2">
             <span className="text-sm font-bold text-ink">Notifikasi</span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => markReadMutation.mutate(undefined)}
                 disabled={markReadMutation.isPending}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-brand hover:underline disabled:opacity-50"
               >
                 <CheckCheck className="size-3.5" aria-hidden />
-                Tandai semua dibaca
+                Tandai dibaca
               </button>
             )}
           </div>
 
-          <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+          <div className="max-h-[min(20rem,calc(100dvh-8.5rem))] space-y-1.5 overflow-y-auto pr-1">
             {items.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center text-muted">
                 <Inbox className="size-7 opacity-40" aria-hidden />

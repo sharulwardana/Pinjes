@@ -63,9 +63,9 @@ function OrderCard({ booking }: { booking: Booking }) {
           </h2>
           <p className="mt-0.5 truncate text-xs text-muted xs:text-sm">{booking.store.name}</p>
 
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted xs:text-sm">
-            <CalendarDays className="size-3.5 shrink-0 xs:size-4" aria-hidden />
-            {formatDateRange(booking.startDate, booking.endDate, { short: true })}
+          <p className="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted xs:text-sm">
+            <CalendarDays className="mt-0.5 size-3.5 shrink-0 xs:size-4" aria-hidden />
+            <span>{formatDateRange(booking.startDate, booking.endDate, { short: true })}</span>
           </p>
 
           {status === "PAYMENT_REJECTED" && booking.payment?.rejectionReason && (
@@ -73,16 +73,18 @@ function OrderCard({ booking }: { booking: Booking }) {
           )}
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <p className="font-display text-lg font-bold tracking-tight text-ink xs:text-xl">{formatRupiah(booking.total)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="whitespace-nowrap font-display text-base font-bold tracking-tight text-ink xs:text-xl">
+            {formatRupiah(booking.total)}
+          </p>
           <span
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition xs:h-10 xs:px-4 xs:text-sm",
+              "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition xs:h-10 xs:px-4 xs:text-sm",
               needsAction ? "bg-signal text-ink" : "bg-canvas text-ink group-hover:bg-ink group-hover:text-canvas",
             )}
           >
             {status === "PAYMENT_REJECTED" ? "Unggah ulang" : needsAction ? "Bayar sekarang" : "Detail"}
-            <ArrowUpRight className="size-3.5 xs:size-4" aria-hidden />
+            <ArrowUpRight className="size-3.5 shrink-0 xs:size-4" aria-hidden />
           </span>
         </div>
       </div>
@@ -131,26 +133,26 @@ export default async function CustomerOrdersPage({
           <h1 className="text-title mt-3 text-ink">Pesanan saya</h1>
         </div>
         {bookings.length > 0 && (
-          <form key={`${activeTab}-${sp.q ?? ""}`} action="/orders" method="get" className="flex w-full gap-2 sm:w-auto">
+          <form key={`${activeTab}-${sp.q ?? ""}`} action="/orders" method="get" className="flex w-full min-w-0 gap-1.5 xs:gap-2 sm:w-auto">
             {activeTab !== "all" && <input type="hidden" name="tab" value={activeTab} />}
             <input
               name="q"
               defaultValue={sp.q ?? ""}
               placeholder="Cari kode / barang..."
               aria-label="Cari pesanan"
-              className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none sm:w-64"
+              className="h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 text-base text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none xs:px-4 sm:w-64 sm:flex-none sm:text-sm"
             />
             {query && (
               <Link
                 href={activeTab === "all" ? "/orders" : `/orders?tab=${activeTab}`}
-                className="grid h-11 shrink-0 place-items-center rounded-full border border-line px-4 text-xs font-semibold text-muted transition hover:text-ink"
+                className="grid h-11 shrink-0 place-items-center rounded-full border border-line px-3 text-xs font-semibold text-muted transition hover:text-ink xs:px-4"
               >
                 Reset
               </Link>
             )}
             <button
               type="submit"
-              className="h-11 shrink-0 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
+              className="h-11 shrink-0 rounded-full bg-ink px-4 text-xs font-semibold text-canvas transition hover:bg-ink/85 xs:px-5"
             >
               Cari
             </button>
@@ -159,7 +161,10 @@ export default async function CustomerOrdersPage({
       </header>
 
       {bookings.length > 0 && (
-        <nav aria-label="Filter status pesanan" className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
+        <nav
+          aria-label="Filter status pesanan"
+          className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
+        >
           {tabs.map((t) => {
             const isActive = activeTab === t.value;
             const href = t.value === "all" ? (query ? `/orders?q=${encodeURIComponent(query)}` : "/orders") : `/orders?tab=${t.value}${query ? `&q=${encodeURIComponent(query)}` : ""}`;

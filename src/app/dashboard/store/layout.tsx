@@ -13,9 +13,9 @@ export default async function StoreDashboardLayout({ children }: { children: Rea
   ]);
 
   return (
-    <div className="shell flex flex-col gap-6 py-6 md:flex-row md:gap-10 md:py-10">
-      <aside className="shrink-0 md:w-60">
-        <div className="md:sticky md:top-24">
+    <div className="shell flex flex-col gap-5 py-5 md:flex-row md:gap-6 md:py-10 lg:gap-10">
+      <aside className="shrink-0 md:w-52 lg:w-60 3xl:w-68">
+        <div className="md:sticky md:top-28">
           <p className="text-eyebrow mb-1 hidden text-muted md:block">Kelola toko</p>
           <p className="mb-4 hidden truncate font-display text-xl font-bold tracking-tight md:block">
             {store?.name ?? "Tokoku"}

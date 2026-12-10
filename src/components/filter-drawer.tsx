@@ -1,14 +1,36 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 import { cn } from "@/lib/utils";
 
+function CloseOnRouteChange({ onChange }: { onChange: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const key = `${pathname}?${searchParams.toString()}`;
+  const isFirst = useRef(true);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => onChangeRef.current());
+    return () => window.cancelAnimationFrame(raf);
+  }, [key]);
+
+  return null;
+}
+
 interface FilterDrawerProps {
-  /** Jumlah filter yang sedang aktif, ditampilkan di tombol. */
   activeCount: number;
-  /** Form filter. Dirender SEKALI saja: laci di HP/tablet, sidebar di desktop. */
   children: ReactNode;
 }
 
@@ -33,8 +55,12 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <CloseOnRouteChange onChange={() => setOpen(false)} />
+      </Suspense>
+
       {/* Tombol mengambang di atas bottom navigation (mobile) dan di dasar layar (tablet) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center md:bottom-6 lg:hidden">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center md:bottom-6 lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -69,7 +95,7 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
         aria-label="Filter pencarian"
         inert={!isDesktop && !open}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-5 pt-3 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)] transition-transform duration-500 ease-out-expo",
+          "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-4 pt-3 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)] transition-transform duration-500 ease-out-expo xs:px-5",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
           open ? "translate-y-0" : "translate-y-full",
           "lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-4xl lg:border lg:border-line lg:p-6 lg:shadow-none lg:transition-none",

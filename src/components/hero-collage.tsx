@@ -20,12 +20,12 @@ export function HeroCollage({ products }: { products: ProductCardData[] }) {
     <div
       role="group"
       aria-label="Contoh barang yang bisa disewa"
-      className="relative mx-auto h-70 w-full max-w-74 px-1.5 xs:h-88 xs:max-w-sm xs:px-0 ml:h-104 ml:max-w-md lg:h-144 lg:max-w-xl"
+      className="relative mx-auto h-70 w-full max-w-74 px-1.5 xs:h-88 xs:max-w-sm xs:px-0 ml:h-104 ml:max-w-md lg:h-144 lg:max-w-xl 3xl:h-160 3xl:max-w-2xl"
     >
       {items.map((p, i) => {
         const slot = SLOTS[i];
         return (
-          <div key={p.id} className={cn("absolute", slot.box)}>
+          <div key={p.id} className={cn("absolute transition-[z-index] hover:z-20 focus-within:z-20", slot.box)}>
             <div className="animate-float" style={{ animationDelay: slot.delay }}>
               <Link
                 href={`/p/${p.slug}`}
@@ -37,7 +37,7 @@ export function HeroCollage({ products }: { products: ProductCardData[] }) {
                   priority={i === 0}
                   className="size-full object-cover transition duration-700 ease-out-expo group-hover:scale-105"
                 />
-                <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-full bg-ink/85 px-3 py-1.5 text-[0.7rem] font-semibold text-canvas backdrop-blur">
+                <span className="absolute inset-x-1.5 bottom-1.5 flex flex-col gap-0.5 rounded-2xl bg-ink/85 px-2.5 py-1.5 text-[0.65rem] font-semibold leading-tight text-canvas backdrop-blur ml:inset-x-2 ml:bottom-2 ml:flex-row ml:items-center ml:justify-between ml:gap-2 ml:rounded-full ml:px-3 ml:text-[0.7rem]">
                   <span className="truncate">{p.name}</span>
                   <span className="shrink-0 text-signal">{formatRupiah(p.pricePerDay)}</span>
                 </span>

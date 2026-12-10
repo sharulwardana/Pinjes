@@ -8,6 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+const ROLE_LABELS: Record<string, string> = {
+  CUSTOMER: "Penyewa",
+  STORE_OWNER: "Pemilik toko",
+  ADMIN: "Admin",
+};
+
 export function ProfileForm({
   email,
   role,
@@ -38,16 +44,25 @@ export function ProfileForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-5 rounded-3xl border border-line bg-surface p-4 shadow-xs xs:rounded-[1.75rem] xs:p-5 md:p-6"
+    >
       <div className="space-y-1.5">
         <Label htmlFor="email">Email akun</Label>
-        <Input id="email" value={email} disabled className="bg-canvas opacity-70" />
-        <p className="text-xs text-muted">Peran akun: {role}</p>
+        <Input id="email" type="email" value={email} disabled className="bg-canvas opacity-70" />
+        <p className="text-xs text-muted">Peran akun: {ROLE_LABELS[role] ?? role}</p>
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="name">Nama lengkap</Label>
-        <Input id="name" {...register("name")} aria-invalid={Boolean(errors.name)} disabled={updateProfile.isPending} />
+        <Input
+          id="name"
+          autoComplete="name"
+          {...register("name")}
+          aria-invalid={Boolean(errors.name)}
+          disabled={updateProfile.isPending}
+        />
         {errors.name && (
           <p role="alert" className="text-xs text-danger">
             {errors.name.message}
@@ -60,6 +75,8 @@ export function ProfileForm({
         <Input
           id="phone"
           type="tel"
+          inputMode="tel"
+          autoComplete="tel"
           placeholder="Contoh: 081234567890"
           className="font-mono"
           aria-invalid={Boolean(errors.phone)}

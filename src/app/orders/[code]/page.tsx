@@ -27,7 +27,7 @@ const TONE_TO_VARIANT: Record<Tone, "outline" | "accent" | "success" | "warning"
   info: "info",
 };
 
-const card = "rounded-[1.75rem] bg-surface p-5 ring-1 ring-line md:rounded-4xl md:p-6";
+const card = "rounded-3xl bg-surface p-4 ring-1 ring-line xs:rounded-[1.75rem] xs:p-5 md:rounded-4xl md:p-6";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireRole(["CUSTOMER", "STORE_OWNER"]);
@@ -87,7 +87,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">{meta.description}</p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10 2xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:gap-14">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10 2xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:gap-14 3xl:grid-cols-[minmax(0,1fr)_32rem]">
         {/* Kiri: tindakan, barang, jadwal */}
         <div className="min-w-0 space-y-6">
           {status === "PAYMENT_REJECTED" && (
@@ -113,23 +113,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-canvas p-4 ring-1 ring-line">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-canvas p-3.5 ring-1 ring-line xs:p-4">
+                <div className="min-w-0">
                   <p className="text-xs text-muted">Total yang dibayar</p>
-                  <p className="font-display text-3xl font-bold tracking-tight text-ink">{formatRupiah(booking.total)}</p>
+                  <p className="font-display text-2xl font-bold tracking-tight text-ink xs:text-3xl">{formatRupiah(booking.total)}</p>
                 </div>
                 <CopyButton value={String(booking.total)} label="Salin jumlah" />
               </div>
 
               {hasBank && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-canvas p-4 ring-1 ring-line">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-canvas p-3.5 ring-1 ring-line xs:p-4">
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-sm text-muted">
                       <Landmark className="size-4 shrink-0" aria-hidden />
                       {booking.store.bankName ? `${booking.store.bankName} ` : "Transfer "}
                       a.n {booking.store.bankAccountName || booking.store.name}
                     </p>
-                    <p className="mt-1 break-all font-mono text-xl font-bold text-ink">{booking.store.bankAccountNumber}</p>
+                    <p className="mt-1 break-all font-mono text-lg font-bold text-ink xs:text-xl">{booking.store.bankAccountNumber}</p>
                   </div>
                   <CopyButton value={booking.store.bankAccountNumber ?? ""} label="Salin nomor" />
                 </div>
@@ -141,7 +141,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                     <QrCode className="size-4 shrink-0" aria-hidden />
                     {hasBank ? "Atau bayar dengan QRIS" : "Bayar dengan QRIS"}
                   </p>
-                  <div className="w-full max-w-64 overflow-hidden rounded-2xl bg-white p-2 ring-1 ring-line">
+                  <div className="mx-auto w-full max-w-64 overflow-hidden rounded-2xl bg-white p-2 ring-1 ring-line sm:mx-0">
                     <ProductImage
                       path={booking.store.qrisImagePath}
                       alt={`QRIS ${booking.store.name}`}
@@ -160,7 +160,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                     <a
                       href={waLink}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex h-11 items-center gap-2 rounded-full bg-amber-900 px-5 font-semibold text-amber-50 transition active:scale-95"
                     >
                       <MessageCircle className="size-4" aria-hidden />
@@ -218,22 +218,26 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
               {booking.items.map((item) => {
                 const photo = item.product.images[0]?.path;
                 return (
-                  <li key={item.id} className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0 xs:gap-4 xs:py-4">
+                  <li key={item.id} className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0 xs:items-center xs:gap-4 xs:py-4">
                     <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-line/60 xs:size-16 xs:rounded-2xl">
                       {photo && <ProductImage path={photo} alt="" className="size-full object-cover" />}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/p/${item.product.slug}`}
-                        className="block truncate font-display text-sm font-semibold tracking-tight text-ink hover:underline xs:text-base"
-                      >
-                        {item.productName}
-                      </Link>
-                      <p className="mt-0.5 text-xs text-muted xs:text-sm">
-                        {item.days} hari{item.quantity > 1 ? ` × ${item.quantity} unit` : ""} × {formatRupiah(item.pricePerDay)}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 xs:flex-row xs:items-center xs:justify-between xs:gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/p/${item.product.slug}`}
+                          className="block truncate font-display text-sm font-semibold tracking-tight text-ink hover:underline xs:text-base"
+                        >
+                          {item.productName}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-muted xs:text-sm">
+                          {item.days} hari{item.quantity > 1 ? ` × ${item.quantity} unit` : ""} × {formatRupiah(item.pricePerDay)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 whitespace-nowrap text-sm font-semibold text-ink xs:text-base">
+                        {formatRupiah(item.lineTotal)}
                       </p>
                     </div>
-                    <p className="shrink-0 text-sm font-semibold text-ink xs:text-base">{formatRupiah(item.lineTotal)}</p>
                   </li>
                 );
               })}
@@ -264,7 +268,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
                   </div>
                   {booking.store.latitude != null && booking.store.longitude != null && (
                     <div className="space-y-2.5 pt-1">
-                      <div className="h-48 w-full overflow-hidden rounded-2xl border border-line bg-canvas">
+                      <div className="h-48 w-full overflow-hidden rounded-2xl border border-line bg-canvas md:h-60 3xl:h-72">
                         <MapView
                           mode="view"
                           lat={booking.store.latitude}
@@ -287,17 +291,19 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ co
           <section className={card}>
             <h2 className="font-display text-xl font-bold tracking-tight text-ink">Rincian pembayaran</h2>
             <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
+              <div className="flex items-start justify-between gap-4">
                 <dt className="text-muted">Subtotal sewa</dt>
-                <dd className="font-medium text-ink">{formatRupiah(booking.subtotal)}</dd>
+                <dd className="shrink-0 whitespace-nowrap font-medium text-ink">{formatRupiah(booking.subtotal)}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex items-start justify-between gap-4">
                 <dt className="text-muted">Uang jaminan (dikembalikan)</dt>
-                <dd className="font-medium text-ink">{formatRupiah(securityDepositTotal)}</dd>
+                <dd className="shrink-0 whitespace-nowrap font-medium text-ink">{formatRupiah(securityDepositTotal)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-t border-line pt-4">
                 <dt className="font-semibold text-ink">Total bayar</dt>
-                <dd className="font-display text-2xl font-bold tracking-tight text-ink">{formatRupiah(booking.total)}</dd>
+                <dd className="shrink-0 whitespace-nowrap font-display text-xl font-bold tracking-tight text-ink xs:text-2xl">
+                  {formatRupiah(booking.total)}
+                </dd>
               </div>
             </dl>
           </section>

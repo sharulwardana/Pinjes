@@ -169,15 +169,17 @@ export default async function Home() {
                     <Reveal delay={i * 0.05} y={20} className="h-full">
                       <Link
                         href={`/search?category=${encodeURIComponent(c.slug)}`}
-                        className="group flex h-full min-h-32 flex-col justify-between rounded-2xl border border-line bg-surface p-3.5 transition duration-500 ease-out-expo hover:-translate-y-1 hover:border-ink hover:bg-ink hover:text-canvas xs:min-h-36 xs:rounded-[1.75rem] xs:p-5"
+                        className="group flex h-full min-h-32 flex-col justify-between rounded-2xl border border-line bg-surface p-3.5 transition duration-500 ease-out-expo hover:-translate-y-1 hover:border-ink hover:bg-ink hover:text-canvas xs:min-h-36 xs:rounded-[1.75rem] xs:p-5 lg:p-4 xl:p-5"
                       >
                         <span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand transition-colors duration-500 group-hover:bg-signal group-hover:text-ink xs:size-11">
                           <Icon className="size-4.5 xs:size-5" aria-hidden />
                         </span>
-                        <span className="flex items-end justify-between gap-1.5">
-                          <span className="font-display text-sm font-semibold leading-tight tracking-tight xs:text-base ml:text-lg">{c.name}</span>
+                        <span className="flex min-w-0 items-end justify-between gap-1.5">
+                          <span className="min-w-0 wrap-break-word font-display text-sm font-semibold leading-tight tracking-tight xs:text-base ml:text-lg lg:text-sm xl:text-base 2xl:text-lg">
+                            {c.name}
+                          </span>
                           <ArrowUpRight
-                            className="size-4 shrink-0 -translate-x-1 translate-y-1 opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 xs:size-5"
+                            className="size-4 shrink-0 -translate-x-1 translate-y-1 opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 xs:size-5 lg:size-4 xl:size-5"
                             aria-hidden
                           />
                         </span>
@@ -247,10 +249,10 @@ export default async function Home() {
                 {STEPS.map((step, i) => (
                   <li key={step.title}>
                     <Reveal delay={i * 0.08} className="flex gap-3.5 py-6 first:pt-0 last:pb-0 xs:gap-5 xs:py-7 md:gap-8">
-                      <span className="font-display text-4xl font-bold leading-none text-signal xs:text-5xl md:text-7xl">
+                      <span className="shrink-0 font-display text-4xl font-bold leading-none text-signal xs:text-5xl md:text-7xl">
                         0{i + 1}
                       </span>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <h3 className="flex items-center gap-3 font-display text-xl font-semibold tracking-tight md:text-2xl">
                           {step.title}
                           <step.icon className="hidden size-5 text-canvas/50 xs:block" aria-hidden />
@@ -280,17 +282,17 @@ export default async function Home() {
                   </p>
                 </div>
 
-                <div className="flex w-full flex-col gap-3 ml:flex-row lg:w-auto">
+                <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto lg:shrink-0">
                   <Link
                     href="/register"
-                    className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-ink px-7 text-sm font-semibold text-canvas transition duration-300 hover:bg-ink/85 active:scale-[0.97] xs:h-14 xs:px-8 xs:text-base"
+                    className="inline-flex h-13 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-6 text-sm font-semibold text-canvas transition duration-300 hover:bg-ink/85 active:scale-[0.97] xs:h-14 xs:px-7 xs:text-base"
                   >
                     Daftarkan toko
-                    <ArrowUpRight className="size-5" aria-hidden />
+                    <ArrowUpRight className="size-5 shrink-0" aria-hidden />
                   </Link>
                   <Link
                     href="/login"
-                    className="inline-flex h-13 items-center justify-center rounded-full border border-ink/25 px-7 text-sm font-semibold text-ink transition duration-300 hover:border-ink hover:bg-ink/5 active:scale-[0.97] xs:h-14 xs:px-8 xs:text-base"
+                    className="inline-flex h-13 items-center justify-center whitespace-nowrap rounded-full border border-ink/25 px-6 text-sm font-semibold text-ink transition duration-300 hover:border-ink hover:bg-ink/5 active:scale-[0.97] xs:h-14 xs:px-7 xs:text-base"
                   >
                     Masuk akun toko
                   </Link>

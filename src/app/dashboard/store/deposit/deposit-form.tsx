@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -119,19 +120,24 @@ export function DepositForm({
     setValue("proofFileId", "", { shouldValidate: true });
   };
 
+  const inputClass =
+    "w-full min-w-0 rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-signal/50 sm:px-4 sm:text-sm";
+
   return (
-    <div className="rounded-[1.75rem] border border-line bg-surface p-6 shadow-sm">
+    <div className="rounded-3xl border border-line bg-surface p-4 shadow-sm xs:rounded-[1.75rem] xs:p-5 md:p-6">
       <h2 className="mb-3 font-display text-lg font-bold tracking-tight text-ink">Permintaan Top-up</h2>
 
       {platformAccount ? (
-        <div className="mb-6 space-y-3 rounded-2xl bg-canvas p-4 ring-1 ring-line">
+        <div className="mb-6 space-y-3 rounded-2xl bg-canvas p-3.5 ring-1 ring-line xs:p-4">
           <div className="flex items-start gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
               <Landmark className="size-4.5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-ink">{platformAccount.bankName}</p>
-              <p className="font-mono text-base font-bold tracking-tight text-ink">{platformAccount.accountNumber}</p>
+              <p className="break-all font-mono text-base font-bold tracking-tight text-ink">
+                {platformAccount.accountNumber}
+              </p>
               <p className="text-xs text-muted">a.n. {platformAccount.accountName}</p>
             </div>
           </div>
@@ -143,7 +149,7 @@ export function DepositForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div>
           <label htmlFor="deposit-amount" className="mb-1.5 block text-xs font-semibold text-muted">
             Jumlah Transfer (Rp)
@@ -151,12 +157,13 @@ export function DepositForm({
           <input
             id="deposit-amount"
             type="number"
+            inputMode="numeric"
             min={minimumDeposit}
             {...register("amount")}
-            className="w-full rounded-xl border border-line bg-canvas px-4 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-signal/50"
+            className={inputClass}
             placeholder={String(minimumDeposit)}
           />
-          {errors.amount && <p className="mt-1 text-xs text-danger">{errors.amount.message as string}</p>}
+          {errors.amount && <p role="alert" className="mt-1 text-xs text-danger">{errors.amount.message as string}</p>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -167,10 +174,10 @@ export function DepositForm({
             <input
               id="sender-bank"
               {...register("senderBank")}
-              className="w-full rounded-xl border border-line bg-canvas px-4 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-signal/50"
+              className={inputClass}
               placeholder="Contoh: BCA"
             />
-            {errors.senderBank && <p className="mt-1 text-xs text-danger">{errors.senderBank.message as string}</p>}
+            {errors.senderBank && <p role="alert" className="mt-1 text-xs text-danger">{errors.senderBank.message as string}</p>}
           </div>
           <div>
             <label htmlFor="sender-name" className="mb-1.5 block text-xs font-semibold text-muted">
@@ -178,11 +185,12 @@ export function DepositForm({
             </label>
             <input
               id="sender-name"
+              autoComplete="name"
               {...register("senderName")}
-              className="w-full rounded-xl border border-line bg-canvas px-4 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-signal/50"
+              className={inputClass}
               placeholder="Sesuai rekening"
             />
-            {errors.senderName && <p className="mt-1 text-xs text-danger">{errors.senderName.message as string}</p>}
+            {errors.senderName && <p role="alert" className="mt-1 text-xs text-danger">{errors.senderName.message as string}</p>}
           </div>
         </div>
 
@@ -195,9 +203,9 @@ export function DepositForm({
             type="date"
             max={today}
             {...register("transferDate")}
-            className="w-full rounded-xl border border-line bg-canvas px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-signal/50"
+            className={inputClass}
           />
-          {errors.transferDate && <p className="mt-1 text-xs text-danger">{errors.transferDate.message as string}</p>}
+          {errors.transferDate && <p role="alert" className="mt-1 text-xs text-danger">{errors.transferDate.message as string}</p>}
         </div>
 
         <div className="space-y-2">
@@ -230,7 +238,10 @@ export function DepositForm({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-ink">{selectedFile.name}</p>
                 <p className="text-[0.6875rem] text-muted">
-                  {(selectedFile.size / 1024 / 1024).toFixed(2)} MB • Siap dikirim
+                  {selectedFile.size < 1024 * 1024
+                    ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB`
+                    : `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`}{" "}
+                  • Siap dikirim
                 </p>
               </div>
               <button
@@ -238,7 +249,7 @@ export function DepositForm({
                 onClick={clearFile}
                 disabled={uploading || topupMut.isPending}
                 aria-label="Hapus bukti transfer"
-                className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-ink/5 hover:text-ink"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-ink/5 hover:text-ink disabled:opacity-50"
               >
                 <X className="size-4" aria-hidden />
               </button>
@@ -246,13 +257,16 @@ export function DepositForm({
           ) : (
             <label
               htmlFor="proof-upload"
-              className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-canvas px-4 py-4 text-xs font-semibold text-ink transition hover:border-ink"
+              className={cn(
+                "flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-canvas px-4 py-4 text-center text-xs font-semibold text-ink transition hover:border-ink",
+                (uploading || topupMut.isPending) && "pointer-events-none opacity-50",
+              )}
             >
-              <UploadCloud className="size-4 text-muted" aria-hidden />
-              {uploading ? "Mengunggah bukti..." : "Pilih foto atau PDF bukti transfer"}
+              <UploadCloud className="size-4 shrink-0 text-muted" aria-hidden />
+              <span>{uploading ? "Mengunggah bukti..." : "Pilih foto atau PDF bukti transfer"}</span>
             </label>
           )}
-          {errors.proofFileId && <p className="text-xs text-danger">{errors.proofFileId.message as string}</p>}
+          {errors.proofFileId && <p role="alert" className="text-xs text-danger">{errors.proofFileId.message as string}</p>}
         </div>
 
         <Button

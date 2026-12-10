@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <div className="flex-1 bg-canvas">
-      <div className="shell py-8">
+      <div className="shell py-5 md:py-8">
         {children}
       </div>
     </div>

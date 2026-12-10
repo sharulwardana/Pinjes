@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LocateFixed, MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -38,39 +38,65 @@ export function StoreLocationPicker({
   onFillAddress,
   disabled = false,
 }: StoreLocationPickerProps) {
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   const [searchText, setSearchText] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeSuggestion[]>([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [showManual, setShowManual] = useState(false);
+  const [latDraft, setLatDraft] = useState<string | null>(null);
+  const [lngDraft, setLngDraft] = useState<string | null>(null);
 
-  // Autocomplete alamat ter-debounce
+  // Autocomplete alamat ter-debounce dengan AbortController
   useEffect(() => {
     const q = searchText.trim();
     if (q.length < 3) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const json = (await res.json()) as { data?: GeocodeSuggestion[] };
-        if (!cancelled) setSuggestions(json.data ?? []);
+        setSuggestions(json.data ?? []);
+        setDropdownOpen(true);
       } catch {
-        /* abaikan error jaringan sementara */
+        /* abaikan abort atau error jaringan sementara */
       } finally {
-        if (!cancelled) setSearching(false);
+        if (!controller.signal.aborted) setSearching(false);
       }
     }, 450);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [searchText]);
 
-  const visibleSuggestions = searchText.trim().length >= 3 ? suggestions : [];
+  // Tutup dropdown saran saat klik di luar atau tekan Escape
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDropdownOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [dropdownOpen]);
+
+  const visibleSuggestions = dropdownOpen && searchText.trim().length >= 3 ? suggestions : [];
 
   const reverseFill = async (targetLat: number, targetLng: number) => {
     if (!onFillAddress) return;
@@ -108,12 +134,15 @@ export function StoreLocationPicker({
     );
   };
 
+  const latDisplay = latDraft ?? (lat != null && Number.isFinite(lat) ? String(lat) : "");
+  const lngDisplay = lngDraft ?? (lng != null && Number.isFinite(lng) ? String(lng) : "");
+
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-canvas/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+    <div className="space-y-3 rounded-2xl border border-line bg-canvas/50 p-3 xs:p-4">
+      <div className="flex flex-col items-start justify-between gap-2.5 xs:flex-row xs:flex-wrap xs:items-center">
+        <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-            <MapPin className="size-4 text-brand" aria-hidden />
+            <MapPin className="size-4 shrink-0 text-brand" aria-hidden />
             Pin Lokasi di Peta
           </p>
           <p className="text-xs text-muted">
@@ -125,27 +154,37 @@ export function StoreLocationPicker({
           type="button"
           onClick={handleUseMyLocation}
           disabled={isLocating || disabled}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-xs font-semibold text-ink transition hover:border-ink disabled:opacity-50"
+          className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-xs font-semibold text-ink transition hover:border-ink disabled:opacity-50 xs:w-auto"
         >
-          <LocateFixed className="size-3.5 text-brand" aria-hidden />
+          <LocateFixed className="size-3.5 shrink-0 text-brand" aria-hidden />
           {isLocating ? "Mencari..." : "Gunakan lokasi saya"}
         </button>
       </div>
 
       {/* Pencarian Alamat */}
-      <div className="relative">
+      <div ref={searchBoxRef} className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <Input
           type="search"
           value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
+          onFocus={() => {
+            if (suggestions.length > 0) setDropdownOpen(true);
+          }}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSearchText(next);
+            setSearching(false);
+            if (next.trim().length < 3) setDropdownOpen(false);
+          }}
           placeholder="Cari nama jalan, kelurahan, atau gedung..."
           aria-label="Cari alamat di peta"
           disabled={disabled}
-          className="bg-surface pl-10"
+          className={searching ? "bg-surface pl-10 pr-20" : "bg-surface pl-10"}
         />
         {searching && (
-          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted">Mencari...</span>
+          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted">
+            Mencari...
+          </span>
         )}
         {visibleSuggestions.length > 0 && (
           <ul
@@ -161,6 +200,8 @@ export function StoreLocationPicker({
                     onFillAddress?.(s.address, s.city);
                     setSearchText("");
                     setSuggestions([]);
+                    setDropdownOpen(false);
+                    setSearching(false);
                   }}
                   className="flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-canvas"
                 >
@@ -185,7 +226,7 @@ export function StoreLocationPicker({
               onChangeCoords(p.lat, p.lng);
               onFillAddress?.("", p.city);
             }}
-            className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink transition hover:border-ink"
+            className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink transition hover:border-ink disabled:opacity-50"
           >
             {p.city}
           </button>
@@ -193,7 +234,7 @@ export function StoreLocationPicker({
       </div>
 
       {/* Peta Interaktif Draggable */}
-      <div className="h-72 w-full overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="h-60 w-full overflow-hidden rounded-2xl border border-line bg-surface xs:h-72 md:h-80 3xl:h-96">
         <MapView
           mode="pick"
           lat={lat}
@@ -207,7 +248,7 @@ export function StoreLocationPicker({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-        <span>
+        <span className="wrap-break-word">
           {lat != null && lng != null
             ? `Koordinat aktif: ${lat.toFixed(5)}, ${lng.toFixed(5)} (geser pin untuk koreksi)`
             : "Klik peta atau cari alamat untuk memasang pin."}
@@ -215,7 +256,7 @@ export function StoreLocationPicker({
         <button
           type="button"
           onClick={() => setShowManual((v) => !v)}
-          className="inline-flex items-center gap-1 font-semibold text-ink hover:underline"
+          className="inline-flex shrink-0 items-center gap-1 font-semibold text-ink hover:underline"
         >
           Atur koordinat manual
           <ChevronDown className={`size-3.5 transition-transform ${showManual ? "rotate-180" : ""}`} aria-hidden />
@@ -223,49 +264,61 @@ export function StoreLocationPicker({
       </div>
 
       {showManual && (
-        <div className="grid grid-cols-2 gap-4 pt-1">
+        <div className="grid grid-cols-1 gap-3 pt-1 xs:grid-cols-2 xs:gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="latitude" className="text-xs text-muted">
-              Latitude
+              Latitude (-90 s.d. 90)
             </Label>
             <Input
               id="latitude"
-              type="number"
-              step="any"
-              value={lat != null && Number.isFinite(lat) ? lat : ""}
+              type="text"
+              inputMode="decimal"
+              placeholder="-6.9932"
+              value={latDisplay}
+              onFocus={() => setLatDraft(lat != null && Number.isFinite(lat) ? String(lat) : "")}
               onChange={(e) => {
-                const raw = e.target.value;
-                if (raw === "") {
+                const raw = e.target.value.replace(",", ".");
+                setLatDraft(raw);
+                if (raw.trim() === "") {
                   onChangeCoords(null, lng);
                   return;
                 }
-                const parsed = parseFloat(raw);
-                if (Number.isFinite(parsed)) onChangeCoords(parsed, lng);
+                const parsed = Number(raw);
+                if (Number.isFinite(parsed) && parsed >= -90 && parsed <= 90) {
+                  onChangeCoords(parsed, lng);
+                }
               }}
+              onBlur={() => setLatDraft(null)}
               disabled={disabled}
-              className="font-mono text-xs"
+              className="font-mono text-base sm:text-xs"
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="longitude" className="text-xs text-muted">
-              Longitude
+              Longitude (-180 s.d. 180)
             </Label>
             <Input
               id="longitude"
-              type="number"
-              step="any"
-              value={lng != null && Number.isFinite(lng) ? lng : ""}
+              type="text"
+              inputMode="decimal"
+              placeholder="110.4203"
+              value={lngDisplay}
+              onFocus={() => setLngDraft(lng != null && Number.isFinite(lng) ? String(lng) : "")}
               onChange={(e) => {
-                const raw = e.target.value;
-                if (raw === "") {
+                const raw = e.target.value.replace(",", ".");
+                setLngDraft(raw);
+                if (raw.trim() === "") {
                   onChangeCoords(lat, null);
                   return;
                 }
-                const parsed = parseFloat(raw);
-                if (Number.isFinite(parsed)) onChangeCoords(lat, parsed);
+                const parsed = Number(raw);
+                if (Number.isFinite(parsed) && parsed >= -180 && parsed <= 180) {
+                  onChangeCoords(lat, parsed);
+                }
               }}
+              onBlur={() => setLngDraft(null)}
               disabled={disabled}
-              className="font-mono text-xs"
+              className="font-mono text-base sm:text-xs"
             />
           </div>
         </div>

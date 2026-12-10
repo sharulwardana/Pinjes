@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, ImageOff, X, ZoomIn } from "lucide-react";
 import { ProductImage } from "@/components/product-image";
@@ -11,8 +11,10 @@ const SWIPE_THRESHOLD = 60;
 export function ProductGallery({ photos, alt }: { photos: string[]; alt: string }) {
   const [index, setIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const didDragRef = useRef(false);
   const count = photos.length;
-  const current = photos[index];
+  const safeIndex = count > 0 ? index % count : 0;
+  const current = photos[safeIndex];
 
   const go = (next: number) => setIndex(((next % count) + count) % count);
 
@@ -56,7 +58,7 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
         {current ? (
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
-              key={current}
+              key={`${current}-${safeIndex}`}
               className="absolute inset-0 cursor-zoom-in"
               initial={{ opacity: 0, scale: 1.04 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -65,10 +67,22 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
               drag={count > 1 ? "x" : false}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.25}
-              onClick={() => setLightboxOpen(true)}
+              onDragStart={() => {
+                didDragRef.current = true;
+              }}
+              onClick={() => {
+                if (didDragRef.current) {
+                  didDragRef.current = false;
+                  return;
+                }
+                setLightboxOpen(true);
+              }}
               onDragEnd={(_, info) => {
-                if (info.offset.x < -SWIPE_THRESHOLD) go(index + 1);
-                else if (info.offset.x > SWIPE_THRESHOLD) go(index - 1);
+                if (info.offset.x < -SWIPE_THRESHOLD) go(safeIndex + 1);
+                else if (info.offset.x > SWIPE_THRESHOLD) go(safeIndex - 1);
+                window.setTimeout(() => {
+                  didDragRef.current = false;
+                }, 0);
               }}
             >
               <ProductImage
@@ -127,17 +141,17 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
       </div>
 
       {count > 1 && (
-        <div className="hide-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
+        <div className="hide-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 py-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
           {photos.map((photo, i) => (
             <button
-              key={photo}
+              key={`${photo}-${i}`}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Lihat foto ${i + 1} dari ${count}`}
-              aria-current={i === index ? "true" : undefined}
+              aria-current={i === safeIndex ? "true" : undefined}
               className={cn(
                 "relative aspect-4/3 w-20 shrink-0 overflow-hidden rounded-2xl bg-line/60 ring-2 transition duration-300 ml:w-24 3xl:w-28",
-                i === index ? "ring-ink" : "opacity-70 ring-transparent hover:opacity-100",
+                i === safeIndex ? "ring-ink" : "opacity-70 ring-transparent hover:opacity-100",
               )}
             >
               <ProductImage path={photo} alt="" className="size-full object-cover" />
@@ -163,7 +177,7 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
               type="button"
               onClick={() => setLightboxOpen(false)}
               aria-label="Tutup galeri"
-              className="absolute right-4 top-4 z-10 grid size-11 place-items-center rounded-full bg-canvas/15 text-canvas transition hover:bg-canvas/25"
+              className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-full bg-ink/70 text-canvas ring-1 ring-white/20 backdrop-blur transition hover:bg-ink"
             >
               <X className="size-6" aria-hidden />
             </button>
@@ -174,10 +188,10 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    go(index - 1);
+                    go(safeIndex - 1);
                   }}
                   aria-label="Foto sebelumnya"
-                  className="absolute left-3 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-canvas/15 text-canvas transition hover:bg-canvas/25 sm:left-6"
+                  className="absolute left-3 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-canvas ring-1 ring-white/20 backdrop-blur transition hover:bg-ink sm:left-6 sm:size-12"
                 >
                   <ChevronLeft className="size-6" aria-hidden />
                 </button>
@@ -185,10 +199,10 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    go(index + 1);
+                    go(safeIndex + 1);
                   }}
                   aria-label="Foto berikutnya"
-                  className="absolute right-3 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-canvas/15 text-canvas transition hover:bg-canvas/25 sm:right-6"
+                  className="absolute right-3 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-canvas ring-1 ring-white/20 backdrop-blur transition hover:bg-ink sm:right-6 sm:size-12"
                 >
                   <ChevronRight className="size-6" aria-hidden />
                 </button>
@@ -197,17 +211,17 @@ export function ProductGallery({ photos, alt }: { photos: string[]; alt: string 
 
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[85dvh] max-w-5xl overflow-hidden rounded-3xl bg-ink"
+              className="relative max-h-[85dvh] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-ink sm:rounded-3xl lg:max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl"
             >
               <ProductImage
                 path={current}
-                alt={`${alt}, foto ${index + 1}`}
+                alt={`${alt}, foto ${safeIndex + 1}`}
                 priority
-                className="max-h-[85dvh] w-auto object-contain"
+                className="h-auto max-h-[85dvh] w-auto max-w-full object-contain"
               />
               {count > 1 && (
                 <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-3.5 py-1 text-xs font-semibold text-canvas">
-                  {index + 1} / {count}
+                  {safeIndex + 1} / {count}
                 </span>
               )}
             </div>

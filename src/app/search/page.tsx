@@ -49,7 +49,7 @@ function buildHref(base: Record<string, string | undefined>, overrides: Record<s
 }
 
 const fieldClass =
-  "h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base text-ink placeholder:text-muted/70 transition focus:border-ink focus:outline-none focus:ring-4 focus:ring-signal/50";
+  "h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted/70 transition focus:border-ink focus:outline-none focus:ring-4 focus:ring-signal/50 xs:px-4";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
@@ -91,10 +91,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const rawStart = first(p.startDate);
   const rawEnd = first(p.endDate);
-  const datesValid = Boolean(rawStart && rawEnd && isDateKey(rawStart) && isDateKey(rawEnd) && rawStart <= rawEnd);
+  const bothDatesValid = Boolean(rawStart && rawEnd && isDateKey(rawStart) && isDateKey(rawEnd));
   const incompleteDates = Boolean((rawStart && !rawEnd) || (!rawStart && rawEnd));
-  const startDate = datesValid ? rawStart : undefined;
-  const endDate = datesValid ? rawEnd : undefined;
+  let startDate = bothDatesValid ? rawStart : undefined;
+  let endDate = bothDatesValid ? rawEnd : undefined;
+  if (startDate && endDate && startDate > endDate) {
+    [startDate, endDate] = [endDate, startDate];
+  }
 
   const result = await searchProducts({
     q,
@@ -167,7 +170,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const title = q ? `Hasil untuk "${q}"` : activeCategory ? activeCategory.name : "Semua barang";
 
   return (
-    <div className="shell pb-8 pt-4 md:pt-8">
+    <div className="shell pb-24 pt-4 md:pt-8 lg:pb-12">
       <header className="mb-6 md:mb-8">
         <p className="text-eyebrow text-brand">Jelajahi</p>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -176,10 +179,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </div>
       </header>
 
-      <div className="grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10 2xl:grid-cols-[20rem_minmax(0,1fr)] 2xl:gap-14">
+      <div className="grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:gap-12">
         {/* Filter: laci di HP/tablet, sidebar menempel di laptop */}
-        <aside className="min-w-0 lg:sticky lg:top-28 lg:self-start">
-          <FilterDrawer activeCount={activeFilters.filter((f) => f.key !== "category").length}>
+        <aside className="min-w-0 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto">
+          <FilterDrawer activeCount={activeFilters.filter((f) => f.key !== "category" && f.key !== "bounds").length}>
             <form key={formResetKey} action="/search" method="get" className="space-y-6">
               {activeCategory && <input type="hidden" name="category" value={activeCategory.slug} />}
               {current.sort && <input type="hidden" name="sort" value={current.sort} />}
@@ -321,10 +324,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     key={f.key}
                     href={f.href}
                     aria-label={`Hapus filter ${f.label}`}
-                    className="group inline-flex h-9 items-center gap-1.5 rounded-full bg-signal pl-4 pr-3 text-sm font-semibold text-ink transition active:scale-95"
+                    className="group inline-flex h-9 max-w-full items-center gap-1.5 rounded-full bg-signal pl-3.5 pr-2.5 text-sm font-semibold text-ink transition active:scale-95"
                   >
-                    {f.label}
-                    <X className="size-3.5 transition-transform duration-300 group-hover:rotate-90" aria-hidden />
+                    <span className="truncate">{f.label}</span>
+                    <X className="size-3.5 shrink-0 transition-transform duration-300 group-hover:rotate-90" aria-hidden />
                   </Link>
                 ))}
                 {activeFilters.length > 1 && (

@@ -66,15 +66,20 @@ function SearchParamsClose({ onNavigate }: { onNavigate: () => void }) {
   const searchParams = useSearchParams();
   const key = `${pathname}?${searchParams.toString()}`;
   const isFirst = useRef(true);
+  const onNavigateRef = useRef(onNavigate);
+
+  useEffect(() => {
+    onNavigateRef.current = onNavigate;
+  }, [onNavigate]);
 
   useEffect(() => {
     if (isFirst.current) {
       isFirst.current = false;
       return;
     }
-    const raf = window.requestAnimationFrame(onNavigate);
+    const raf = window.requestAnimationFrame(() => onNavigateRef.current());
     return () => window.cancelAnimationFrame(raf);
-  }, [key, onNavigate]);
+  }, [key]);
 
   return null;
 }
@@ -158,14 +163,14 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 pt-3 md:pt-4">
+    <header className={cn("sticky top-0 pt-3 md:pt-4", open ? "z-60" : "z-50")}>
       <div className="shell">
         <div
           className={cn(
-            "flex h-13 items-center justify-between gap-2 rounded-full border pl-4 pr-1.5 transition-all duration-500 ease-out-expo xs:h-14 xs:gap-3 xs:pl-5 xs:pr-2 md:h-16",
+            "relative flex h-13 items-center justify-between gap-2 rounded-full border pl-4 pr-1.5 transition-all duration-500 ease-out-expo xs:h-14 xs:gap-3 xs:pl-5 xs:pr-2 md:h-16",
             scrolled
               ? "border-line bg-surface/80 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.25)] backdrop-blur-xl"
-              : "border-line/60 bg-surface/75 shadow-sm backdrop-blur-md xs:border-transparent xs:bg-transparent xs:shadow-none",
+              : "border-line/60 bg-surface/75 shadow-sm backdrop-blur-md xs:border-transparent xs:bg-transparent xs:shadow-none xs:backdrop-blur-none",
           )}
         >
           <Link href="/" aria-label="PinjeS, ke beranda" className="shrink-0">
@@ -290,7 +295,7 @@ export function Navbar() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu utama"
-            className="fixed inset-0 z-60 flex flex-col overflow-y-auto bg-canvas px-5 pb-8 pt-3 lg:hidden"
+            className="fixed inset-0 z-60 flex flex-col overflow-y-auto bg-canvas px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3 lg:hidden"
             initial={{ clipPath: "circle(0% at 90% 4%)" }}
             animate={{ clipPath: "circle(150% at 90% 4%)" }}
             exit={{ clipPath: "circle(0% at 90% 4%)" }}

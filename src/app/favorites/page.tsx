@@ -22,7 +22,7 @@ export default async function FavoritesPage() {
       </header>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center rounded-4xl border border-dashed border-line bg-surface/60 px-5 py-20 text-center">
+        <div className="flex flex-col items-center rounded-4xl border border-dashed border-line bg-surface/60 px-4 py-14 text-center xs:px-5 xs:py-20">
           <span className="grid size-16 place-items-center rounded-full bg-danger/10 text-danger ring-1 ring-danger/25">
             <Heart className="size-7" aria-hidden />
           </span>
@@ -39,7 +39,7 @@ export default async function FavoritesPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xs:grid-cols-2 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 xs:grid-cols-2 ml:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4 3xl:grid-cols-5">
           {items.map((product, i) => (
             <ProductCard key={product.id} product={product} priority={i < 4} />
           ))}

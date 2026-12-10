@@ -50,7 +50,7 @@ export default async function StoreProductsPage({
           <p className="text-eyebrow text-muted">Kelola toko</p>
           <h1 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">Daftar barang</h1>
         </div>
-        <Button asChild variant="brand">
+        <Button asChild variant="brand" className="w-full xs:w-auto">
           <Link href="/dashboard/store/products/new">
             <Plus aria-hidden /> Tambah barang
           </Link>
@@ -58,7 +58,7 @@ export default async function StoreProductsPage({
       </div>
 
       {allProducts.length > 0 && (
-        <nav aria-label="Filter status barang" className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
+        <nav aria-label="Filter status barang" className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0">
           {TABS.map((t) => {
             const count =
               t.value === "all"
@@ -93,7 +93,7 @@ export default async function StoreProductsPage({
           </Button>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
           {products.map((product) => {
             const photo = product.images[0]?.path;
             const status = PRODUCT_STATUS[product.status] ?? { label: product.status, className: "bg-line/70 text-muted" };
@@ -133,16 +133,16 @@ export default async function StoreProductsPage({
                       {formatRupiah(product.pricePerDay)}
                       <span className="font-sans text-xs font-normal text-muted"> / hari</span>
                     </p>
-                    <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">
+                    <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 border-t border-line pt-3 text-xs">
                       <div>
                         <dt className="text-muted">Stok</dt>
                         <dd className="mt-0.5 font-semibold tabular-nums">{product.stock}</dd>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <dt className="text-muted">Deposit</dt>
-                        <dd className="mt-0.5 font-semibold tabular-nums">{formatRupiah(product.securityDeposit)}</dd>
+                        <dd className="mt-0.5 truncate font-semibold tabular-nums">{formatRupiah(product.securityDeposit)}</dd>
                       </div>
-                      <div>
+                      <div className="text-right">
                         <dt className="text-muted">Ulasan</dt>
                         <dd className="mt-0.5 inline-flex items-center gap-1 font-semibold tabular-nums">
                           <Star className="size-3 fill-amber-400 text-amber-400" aria-hidden />
@@ -154,12 +154,12 @@ export default async function StoreProductsPage({
                     <div className="flex items-center gap-2 border-t border-line pt-3">
                       <Button asChild size="sm" variant="default" className="flex-1 rounded-full text-xs">
                         <Link href={`/dashboard/store/products/${product.id}`}>
-                          <Pencil className="size-3.5" /> Edit
+                          <Pencil className="size-3.5" aria-hidden /> Edit
                         </Link>
                       </Button>
                       <Button asChild size="sm" variant="outline" className="rounded-full text-xs">
-                        <Link href={`/p/${product.slug}`} target="_blank">
-                          <ExternalLink className="size-3.5" /> Lihat
+                        <Link href={`/p/${product.slug}`} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="size-3.5" aria-hidden /> Lihat
                         </Link>
                       </Button>
                     </div>

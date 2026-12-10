@@ -15,7 +15,7 @@ import {
 } from "@/features/store/hooks";
 import { ACCEPT_IMAGES, ACCEPT_PROOF, validateUploadFile } from "@/lib/files";
 import { errorMessage, uploadFileRequest } from "@/lib/client-api";
-import { whatsappUrl } from "@/lib/utils";
+import { cn, whatsappUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -87,6 +87,9 @@ const storeFormSchema = z
 
 type StoreFormValues = z.infer<typeof storeFormSchema>;
 
+const sectionCard =
+  "space-y-6 rounded-3xl border border-line bg-surface p-4 shadow-xs xs:rounded-[1.75rem] xs:p-5 md:p-6";
+
 export function StoreSettingsForm({ store }: { store: StoreData }) {
   const updateMut = useUpdateStoreSettings();
   const { data: docs, isLoading: docsLoading } = useStoreDocuments();
@@ -107,6 +110,8 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
   const [docType, setDocType] = useState<StoreDocumentItem["type"]>("STOREFRONT_PHOTO");
   const [uploadingKind, setUploadingKind] = useState<string | null>(null);
+
+  const isBusy = Boolean(uploadingKind) || updateMut.isPending;
 
   const {
     register,
@@ -203,16 +208,16 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="max-w-3xl space-y-8 3xl:max-w-4xl">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8" noValidate>
         {/* 1. Profil */}
-        <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+        <div className={sectionCard}>
           <div className="border-b border-line pb-3">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">1. Profil toko</h2>
             <p className="mt-0.5 text-xs text-muted">Informasi dan tampilan yang dilihat calon penyewa di katalog.</p>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-muted">Logo toko (opsional)</Label>
               <div className="flex items-center gap-3">
@@ -225,21 +230,25 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                     Logo
                   </div>
                 )}
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col items-start gap-1.5">
                   <label
                     htmlFor="logo-upload"
-                    className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                    className={cn(
+                      "cursor-pointer whitespace-nowrap rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink",
+                      isBusy && "pointer-events-none opacity-50",
+                    )}
                   >
                     {uploadingKind === "store-logo" ? "Mengunggah..." : logoPath ? "Ganti logo" : "Unggah logo"}
                   </label>
                   {logoPath && (
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => {
                         setLogoPath(null);
                         setLogoChanged(true);
                       }}
-                      className="text-left text-xs font-semibold text-danger hover:underline"
+                      className="text-left text-xs font-semibold text-danger hover:underline disabled:opacity-50"
                     >
                       Hapus logo
                     </button>
@@ -249,7 +258,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   id="logo-upload"
                   type="file"
                   accept={ACCEPT_IMAGES}
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) =>
                     uploadAsset(
                       e,
@@ -261,14 +270,14 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                       "Logo toko",
                     )
                   }
-                  disabled={Boolean(uploadingKind) || updateMut.isPending}
+                  disabled={isBusy}
                 />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-muted">Foto sampul toko (opsional)</Label>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {coverPath ? (
                   <div className="h-16 w-28 shrink-0 overflow-hidden rounded-2xl border border-line bg-canvas">
                     <ProductImage path={coverPath} alt="Sampul toko" className="size-full object-cover" />
@@ -278,21 +287,25 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                     Sampul
                   </div>
                 )}
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col items-start gap-1.5">
                   <label
                     htmlFor="cover-upload"
-                    className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink"
+                    className={cn(
+                      "cursor-pointer whitespace-nowrap rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-ink",
+                      isBusy && "pointer-events-none opacity-50",
+                    )}
                   >
                     {uploadingKind === "store-cover" ? "Mengunggah..." : coverPath ? "Ganti sampul" : "Unggah sampul"}
                   </label>
                   {coverPath && (
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => {
                         setCoverPath(null);
                         setCoverChanged(true);
                       }}
-                      className="text-left text-xs font-semibold text-danger hover:underline"
+                      className="text-left text-xs font-semibold text-danger hover:underline disabled:opacity-50"
                     >
                       Hapus sampul
                     </button>
@@ -302,7 +315,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   id="cover-upload"
                   type="file"
                   accept={ACCEPT_IMAGES}
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) =>
                     uploadAsset(
                       e,
@@ -314,7 +327,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                       "Sampul toko",
                     )
                   }
-                  disabled={Boolean(uploadingKind) || updateMut.isPending}
+                  disabled={isBusy}
                 />
               </div>
             </div>
@@ -322,7 +335,9 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-xs font-semibold text-muted">Nama toko rental</Label>
+              <Label htmlFor="name" className="text-xs font-semibold text-muted">
+                Nama toko rental
+              </Label>
               <Input
                 id="name"
                 {...register("name")}
@@ -330,15 +345,27 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 disabled={updateMut.isPending}
                 placeholder="Nama toko"
               />
-              {errors.name && <p role="alert" className="text-xs text-danger">{errors.name.message as string}</p>}
+              {errors.name && (
+                <p role="alert" className="text-xs text-danger">
+                  {errors.name.message as string}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tagline" className="text-xs font-semibold text-muted">Slogan singkat</Label>
+              <Label htmlFor="tagline" className="text-xs font-semibold text-muted">
+                Slogan singkat
+              </Label>
               <Input id="tagline" {...register("tagline")} disabled={updateMut.isPending} placeholder="Opsional" />
-              {errors.tagline && <p role="alert" className="text-xs text-danger">{errors.tagline.message as string}</p>}
+              {errors.tagline && (
+                <p role="alert" className="text-xs text-danger">
+                  {errors.tagline.message as string}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="description" className="text-xs font-semibold text-muted">Deskripsi toko</Label>
+              <Label htmlFor="description" className="text-xs font-semibold text-muted">
+                Deskripsi toko
+              </Label>
               <Textarea
                 id="description"
                 rows={3}
@@ -347,11 +374,15 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 placeholder="Ceritakan tentang tokomu dan unit yang disewakan."
               />
               {errors.description && (
-                <p role="alert" className="text-xs text-danger">{errors.description.message as string}</p>
+                <p role="alert" className="text-xs text-danger">
+                  {errors.description.message as string}
+                </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="openingHours" className="text-xs font-semibold text-muted">Jam operasional</Label>
+              <Label htmlFor="openingHours" className="text-xs font-semibold text-muted">
+                Jam operasional
+              </Label>
               <Input
                 id="openingHours"
                 {...register("openingHours")}
@@ -359,14 +390,16 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 placeholder="Contoh: Setiap hari 08:00 - 21:00 WIB"
               />
               {errors.openingHours && (
-                <p role="alert" className="text-xs text-danger">{errors.openingHours.message as string}</p>
+                <p role="alert" className="text-xs text-danger">
+                  {errors.openingHours.message as string}
+                </p>
               )}
             </div>
           </div>
         </div>
 
         {/* 2. Kontak */}
-        <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+        <div className={sectionCard}>
           <div className="border-b border-line pb-3">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">2. Kontak toko</h2>
             <p className="mt-0.5 text-xs text-muted">
@@ -376,11 +409,15 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="whatsapp" className="text-xs font-semibold text-muted">Nomor WhatsApp toko</Label>
-              <div className="flex gap-2">
+              <Label htmlFor="whatsapp" className="text-xs font-semibold text-muted">
+                Nomor WhatsApp toko
+              </Label>
+              <div className="flex flex-col gap-2 xs:flex-row">
                 <Input
                   id="whatsapp"
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   {...register("whatsapp")}
                   aria-invalid={Boolean(errors.whatsapp)}
                   disabled={updateMut.isPending}
@@ -392,32 +429,45 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                     href={waLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex shrink-0 items-center rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
+                    className="flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-line bg-canvas px-4 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
                   >
                     Tes WhatsApp
                   </a>
                 )}
               </div>
               <p className="text-[11px] text-muted">Boleh diawali 08 atau 62.</p>
-              {errors.whatsapp && <p role="alert" className="text-xs text-danger">{errors.whatsapp.message as string}</p>}
+              {errors.whatsapp && (
+                <p role="alert" className="text-xs text-danger">
+                  {errors.whatsapp.message as string}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="phone" className="text-xs font-semibold text-muted">Telepon alternatif</Label>
+              <Label htmlFor="phone" className="text-xs font-semibold text-muted">
+                Telepon alternatif
+              </Label>
               <Input
                 id="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 {...register("phone")}
                 aria-invalid={Boolean(errors.phone)}
                 disabled={updateMut.isPending}
                 placeholder="Opsional"
               />
-              {errors.phone && <p role="alert" className="text-xs text-danger">{errors.phone.message as string}</p>}
+              {errors.phone && (
+                <p role="alert" className="text-xs text-danger">
+                  {errors.phone.message as string}
+                </p>
+              )}
             </div>
           </div>
         </div>
 
         {/* 3. Lokasi */}
-        <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+        <div className={sectionCard}>
           <div className="border-b border-line pb-3">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">3. Lokasi toko</h2>
             <p className="mt-0.5 text-xs text-muted">
@@ -426,9 +476,11 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
           </div>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="city" className="text-xs font-semibold text-muted">Kota / Kabupaten</Label>
+                <Label htmlFor="city" className="text-xs font-semibold text-muted">
+                  Kota / Kabupaten
+                </Label>
                 <Input
                   id="city"
                   {...register("city")}
@@ -436,11 +488,17 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   disabled={updateMut.isPending}
                   placeholder="Contoh: Semarang"
                 />
-                {errors.city && <p role="alert" className="text-xs text-danger">{errors.city.message as string}</p>}
+                {errors.city && (
+                  <p role="alert" className="text-xs text-danger">
+                    {errors.city.message as string}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="address" className="text-xs font-semibold text-muted">Alamat lengkap</Label>
+                <Label htmlFor="address" className="text-xs font-semibold text-muted">
+                  Alamat lengkap
+                </Label>
                 <Input
                   id="address"
                   {...register("address")}
@@ -449,7 +507,9 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                   placeholder="Jalan, nomor, kecamatan"
                 />
                 {errors.address && (
-                  <p role="alert" className="text-xs text-danger">{errors.address.message as string}</p>
+                  <p role="alert" className="text-xs text-danger">
+                    {errors.address.message as string}
+                  </p>
                 )}
               </div>
             </div>
@@ -471,7 +531,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
         </div>
 
         {/* 4. Pembayaran */}
-        <div className="space-y-6 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+        <div className={sectionCard}>
           <div className="border-b border-line pb-3">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">4. Pembayaran dari penyewa</h2>
             <p className="mt-0.5 text-xs text-muted">
@@ -481,7 +541,9 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="bankName" className="text-xs font-semibold text-muted">Nama bank</Label>
+              <Label htmlFor="bankName" className="text-xs font-semibold text-muted">
+                Nama bank
+              </Label>
               <Input
                 id="bankName"
                 {...register("bankName")}
@@ -489,10 +551,16 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 disabled={updateMut.isPending}
                 placeholder="Contoh: BCA, Mandiri, BRI"
               />
-              {errors.bankName && <p role="alert" className="text-xs text-danger">{errors.bankName.message as string}</p>}
+              {errors.bankName && (
+                <p role="alert" className="text-xs text-danger">
+                  {errors.bankName.message as string}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bankAccountNumber" className="text-xs font-semibold text-muted">Nomor rekening</Label>
+              <Label htmlFor="bankAccountNumber" className="text-xs font-semibold text-muted">
+                Nomor rekening
+              </Label>
               <Input
                 id="bankAccountNumber"
                 inputMode="numeric"
@@ -503,11 +571,15 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 className="font-mono"
               />
               {errors.bankAccountNumber && (
-                <p role="alert" className="text-xs text-danger">{errors.bankAccountNumber.message as string}</p>
+                <p role="alert" className="text-xs text-danger">
+                  {errors.bankAccountNumber.message as string}
+                </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bankAccountName" className="text-xs font-semibold text-muted">Nama pemilik rekening</Label>
+              <Label htmlFor="bankAccountName" className="text-xs font-semibold text-muted">
+                Nama pemilik rekening
+              </Label>
               <Input
                 id="bankAccountName"
                 {...register("bankAccountName")}
@@ -516,31 +588,37 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 placeholder="Sesuai buku tabungan"
               />
               {errors.bankAccountName && (
-                <p role="alert" className="text-xs text-danger">{errors.bankAccountName.message as string}</p>
+                <p role="alert" className="text-xs text-danger">
+                  {errors.bankAccountName.message as string}
+                </p>
               )}
             </div>
 
             <div className="space-y-2 border-t border-line pt-4">
               <Label className="text-xs font-semibold text-muted">QRIS toko (opsional)</Label>
               {qrisPath ? (
-                <div className="flex items-start gap-4">
-                  <div className="w-40 overflow-hidden rounded-2xl border border-line">
+                <div className="flex flex-col items-start gap-3 xs:flex-row xs:gap-4">
+                  <div className="w-36 shrink-0 overflow-hidden rounded-2xl border border-line xs:w-40">
                     <ProductImage path={qrisPath} alt="QRIS toko" className="h-auto w-full" />
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-3 xs:flex-col xs:items-start xs:gap-2">
                     <label
                       htmlFor="qris-upload"
-                      className="cursor-pointer rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
+                      className={cn(
+                        "cursor-pointer whitespace-nowrap rounded-full border border-line bg-canvas px-4 py-2 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface",
+                        isBusy && "pointer-events-none opacity-50",
+                      )}
                     >
                       {uploadingKind === "qris" ? "Mengunggah..." : "Ganti QRIS"}
                     </label>
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => {
                         setQrisPath(null);
                         setQrisChanged(true);
                       }}
-                      className="text-left text-xs font-semibold text-danger hover:underline"
+                      className="text-left text-xs font-semibold text-danger hover:underline disabled:opacity-50"
                     >
                       Hapus QRIS
                     </button>
@@ -549,7 +627,10 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
               ) : (
                 <label
                   htmlFor="qris-upload"
-                  className="inline-block cursor-pointer rounded-full border border-dashed border-line bg-canvas px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface"
+                  className={cn(
+                    "inline-block cursor-pointer rounded-full border border-dashed border-line bg-canvas px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-ink hover:bg-surface",
+                    isBusy && "pointer-events-none opacity-50",
+                  )}
                 >
                   {uploadingKind === "qris" ? "Mengunggah..." : "Pilih gambar QRIS"}
                 </label>
@@ -558,7 +639,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                 id="qris-upload"
                 type="file"
                 accept={ACCEPT_IMAGES}
-                className="hidden"
+                className="sr-only"
                 onChange={(e) =>
                   uploadAsset(
                     e,
@@ -570,7 +651,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                     "QRIS",
                   )
                 }
-                disabled={Boolean(uploadingKind) || updateMut.isPending}
+                disabled={isBusy}
               />
               <p className="text-[11px] text-muted">
                 PNG, JPG, atau WEBP (maks. 4 MB). Perubahan baru berlaku setelah kamu klik Simpan.
@@ -583,8 +664,8 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
           <Button
             type="submit"
             size="lg"
-            disabled={updateMut.isPending || Boolean(uploadingKind)}
-            className="h-12 rounded-full px-8 text-sm font-semibold"
+            disabled={isBusy}
+            className="h-12 w-full rounded-full px-8 text-sm font-semibold sm:w-auto"
           >
             {updateMut.isPending ? "Menyimpan..." : "Simpan pengaturan toko"}
           </Button>
@@ -592,10 +673,10 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
       </form>
 
       {/* 5. Dokumen Verifikasi Toko */}
-      <section className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-6 shadow-xs">
+      <section className={sectionCard}>
         <div className="border-b border-line pb-3">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink">
-            <ShieldCheck className="size-5 text-brand" aria-hidden />
+            <ShieldCheck className="size-5 shrink-0 text-brand" aria-hidden />
             5. Dokumen verifikasi toko (opsional)
           </h2>
           <p className="mt-0.5 text-xs text-muted">
@@ -604,13 +685,15 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor="doc-type" className="text-xs font-semibold text-muted">Jenis dokumen</Label>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="doc-type" className="text-xs font-semibold text-muted">
+              Jenis dokumen
+            </Label>
             <select
               id="doc-type"
               value={docType}
               onChange={(e) => setDocType(e.target.value as StoreDocumentItem["type"])}
-              className="flex h-11 w-full rounded-full border border-line bg-canvas px-4 text-sm text-ink focus:border-ink focus:outline-none"
+              className="flex h-11 w-full rounded-full border border-line bg-canvas px-4 text-base text-ink focus:border-ink focus:outline-none sm:text-sm"
               disabled={uploadingKind === "store-doc" || addDocMut.isPending}
             >
               <option value="STOREFRONT_PHOTO">Foto Depan Toko</option>
@@ -620,9 +703,12 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
           </div>
           <label
             htmlFor="store-doc-upload"
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85"
+            className={cn(
+              "inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-5 text-xs font-semibold text-canvas transition hover:bg-ink/85",
+              (Boolean(uploadingKind) || addDocMut.isPending) && "pointer-events-none opacity-50",
+            )}
           >
-            <UploadCloud className="size-4" aria-hidden />
+            <UploadCloud className="size-4 shrink-0" aria-hidden />
             {uploadingKind === "store-doc" || addDocMut.isPending ? "Mengunggah..." : "Unggah dokumen"}
           </label>
           <input
@@ -667,7 +753,7 @@ export function StoreSettingsForm({ store }: { store: StoreData }) {
                         <a
                           href={`/api/files/${doc.filePath}`}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="font-semibold text-brand hover:underline"
                         >
                           Buka file

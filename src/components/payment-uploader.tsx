@@ -63,40 +63,40 @@ export function PaymentUploader({
   };
 
   return (
-    <div className="space-y-5 rounded-3xl bg-canvas p-4 ring-1 ring-line ml:p-5">
+    <div className="space-y-5 rounded-3xl bg-canvas p-3.5 ring-1 ring-line xs:p-4 ml:p-5">
       <h3 className="font-display text-lg font-semibold tracking-tight text-ink">Unggah bukti pembayaran</h3>
 
       {hasBank && hasQris && (
         <fieldset className="space-y-2">
           <legend className="text-xs font-semibold text-muted">Metode yang digunakan</legend>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 xs:gap-2.5">
             <button
               type="button"
               onClick={() => setMethod("BANK_TRANSFER")}
               disabled={upload.isPending}
               className={cn(
-                "flex h-11 items-center justify-center gap-2 rounded-2xl border text-xs font-semibold transition",
+                "flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-[0.7rem] font-semibold transition xs:gap-2 xs:px-3 xs:text-xs",
                 method === "BANK_TRANSFER"
                   ? "border-ink bg-ink text-canvas"
                   : "border-line bg-surface text-ink hover:border-ink/40",
               )}
             >
-              <Landmark className="size-4" aria-hidden />
-              Transfer Bank
+              <Landmark className="size-3.5 shrink-0 xs:size-4" aria-hidden />
+              <span className="truncate">Transfer Bank</span>
             </button>
             <button
               type="button"
               onClick={() => setMethod("QRIS")}
               disabled={upload.isPending}
               className={cn(
-                "flex h-11 items-center justify-center gap-2 rounded-2xl border text-xs font-semibold transition",
+                "flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-[0.7rem] font-semibold transition xs:gap-2 xs:px-3 xs:text-xs",
                 method === "QRIS"
                   ? "border-ink bg-ink text-canvas"
                   : "border-line bg-surface text-ink hover:border-ink/40",
               )}
             >
-              <QrCode className="size-4" aria-hidden />
-              QRIS
+              <QrCode className="size-3.5 shrink-0 xs:size-4" aria-hidden />
+              <span className="truncate">QRIS</span>
             </button>
           </div>
         </fieldset>
@@ -133,7 +133,11 @@ export function PaymentUploader({
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink">{file.name}</p>
-              <p className="text-xs text-muted">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+              <p className="text-xs text-muted">
+                {file.size < 1024 * 1024
+                  ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                  : `${(file.size / 1024 / 1024).toFixed(2)} MB`}
+              </p>
             </div>
             <button
               type="button"

@@ -23,7 +23,7 @@ function Alert({ children, urgent = false }: { children: React.ReactNode; urgent
   return (
     <div
       className={cn(
-        "flex gap-3 rounded-2xl p-4 text-sm ring-1",
+        "flex gap-3 rounded-2xl p-3.5 text-sm ring-1 xs:p-4",
         urgent ? "bg-signal/40 text-ink ring-signal" : "bg-amber-50 text-amber-950 ring-amber-200",
       )}
     >
@@ -51,7 +51,7 @@ function Stat({
   const body = (
     <div
       className={cn(
-        "group flex h-full flex-col justify-between gap-6 rounded-[1.75rem] p-5 ring-1 transition duration-500 ease-out-expo",
+        "group flex h-full flex-col justify-between gap-5 rounded-[1.75rem] p-4 ring-1 transition duration-500 ease-out-expo xs:gap-6 xs:p-5",
         highlight ? "bg-brand text-accent-foreground ring-brand" : "bg-surface ring-line",
         href && "hover:-translate-y-1 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)]",
       )}
@@ -67,12 +67,13 @@ function Stat({
         </span>
         {href && <ArrowUpRight className="size-5 opacity-50 transition group-hover:opacity-100" aria-hidden />}
       </div>
-      <div>
+      <div className="min-w-0">
         <p className={cn("text-sm font-semibold", highlight ? "text-accent-foreground/80" : "text-muted")}>{label}</p>
-        <p className="mt-1 truncate font-display text-2xl font-bold tracking-tight tabular-nums xs:text-3xl lg:text-4xl">{children}</p>
+        <p className="mt-1 wrap-break-word font-display text-2xl font-bold leading-tight tracking-tight tabular-nums ml:text-xl sm:text-2xl lg:text-3xl 2xl:text-2xl 3xl:text-3xl">
+          {children}
+        </p>
         <p className={cn("mt-2 text-xs leading-relaxed", highlight ? "text-accent-foreground/70" : "text-muted")}>{hint}</p>
       </div>
-
     </div>
   );
   return href ? (
@@ -184,7 +185,7 @@ export default async function StoreDashboardPage() {
       </div>
 
       <Reveal delay={0.05} y={20}>
-        <div className="grid grid-cols-1 gap-4 xs:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 ml:grid-cols-2 sm:gap-4 2xl:grid-cols-4">
           <Stat
             icon={ClipboardList}
             label="Perlu tindakan"
