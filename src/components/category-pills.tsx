@@ -20,7 +20,7 @@ export function CategoryPills({ items, activeSlug }: CategoryPillsProps) {
   return (
     <nav
       aria-label="Kategori"
-      className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
+      className="hide-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
     >
       {items.map((c) => {
         const isActive = c.slug === undefined ? !activeSlug : activeSlug === c.slug;
@@ -31,14 +31,16 @@ export function CategoryPills({ items, activeSlug }: CategoryPillsProps) {
             href={c.href}
             aria-current={isActive ? "true" : undefined}
             className={cn(
-              "relative inline-flex h-11 shrink-0 items-center justify-center rounded-full px-5 text-sm font-semibold transition duration-200 active:scale-95",
-              isActive ? "text-canvas" : "bg-surface text-ink ring-1 ring-line hover:ring-ink",
+              "relative isolate inline-flex h-11 shrink-0 items-center justify-center rounded-full px-5 text-sm font-semibold transition duration-200 active:scale-95",
+              isActive
+                ? "text-canvas"
+                : "border border-line bg-surface text-ink hover:border-ink",
             )}
           >
             {isActive && (
               <motion.span
                 layoutId="activeCategoryPill"
-                className="absolute inset-0 -z-10 rounded-full bg-ink shadow-xs"
+                className="absolute inset-0 z-0 rounded-full bg-ink shadow-xs"
                 transition={{
                   type: "spring",
                   stiffness: 420,

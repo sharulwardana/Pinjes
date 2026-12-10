@@ -297,7 +297,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {/* Urutan */}
             <nav
               aria-label="Urutkan"
-              className="hide-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
+              className="hide-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 py-1 xs:-mx-4 xs:px-4 md:mx-0 md:px-0"
             >
               <span className="shrink-0 pr-1 text-sm text-muted">Urutkan</span>
               <NearestSortButton active={sort === "nearest"} baseParams={current} />

@@ -295,115 +295,117 @@ export function Navbar() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu utama"
-            className="fixed inset-0 z-60 flex flex-col overflow-y-auto bg-canvas px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3 lg:hidden"
+            className="fixed inset-0 z-60 flex flex-col overflow-y-auto bg-canvas pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3 md:pt-4 lg:hidden"
             initial={{ clipPath: "circle(0% at 90% 4%)" }}
             animate={{ clipPath: "circle(150% at 90% 4%)" }}
             exit={{ clipPath: "circle(0% at 90% 4%)" }}
             transition={{ duration: reduceMotion ? 0.01 : 0.6, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="flex h-14 items-center justify-between pl-2">
-              <Link href="/" onClick={() => setOpen(false)} aria-label="PinjeS, ke beranda">
-                <Wordmark />
-              </Link>
-              <button
-                type="button"
-                ref={closeRef}
-                aria-label="Tutup menu"
-                onClick={() => setOpen(false)}
-                className="grid size-11 place-items-center rounded-full bg-ink text-canvas transition active:scale-95"
-              >
-                <X className="size-5" aria-hidden />
-              </button>
-            </div>
-
-            <ul className="mt-8 flex flex-col">
-              {LINKS.map((link, i) => (
-                <motion.li
-                  key={link.href}
-                  initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.15 + i * 0.07, duration: reduceMotion ? 0.01 : 0.6, ease: [0.16, 1, 0.3, 1] }}
-                  className="border-b border-line"
+            <div className="shell flex flex-1 flex-col">
+              <div className="flex h-13 items-center justify-between gap-2 rounded-full border border-transparent pl-4 pr-1.5 xs:h-14 xs:gap-3 xs:pl-5 xs:pr-2 md:h-16">
+                <Link href="/" onClick={() => setOpen(false)} aria-label="PinjeS, ke beranda" className="shrink-0">
+                  <Wordmark />
+                </Link>
+                <button
+                  type="button"
+                  ref={closeRef}
+                  aria-label="Tutup menu"
+                  onClick={() => setOpen(false)}
+                  className="grid size-10 place-items-center rounded-full bg-ink text-canvas transition active:scale-95 xs:size-11"
                 >
-                  <Link
-                    href={link.href}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-between py-4 font-display text-3xl font-bold tracking-tight text-ink xs:py-5 xs:text-4xl ml:text-5xl"
-                  >
-                    {link.label}
-                    <ArrowUpRight className="size-6 text-muted xs:size-7" aria-hidden />
-                  </Link>
-                </motion.li>
-              ))}
-            </ul>
+                  <X className="size-4.5 xs:size-5" aria-hidden />
+                </button>
+              </div>
 
-            <div className="mt-auto flex flex-col gap-3 pt-10">
-              {user ? (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
+              <ul className="mt-8 flex flex-col">
+                {LINKS.map((link, i) => (
+                  <motion.li
+                    key={link.href}
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 + i * 0.07, duration: reduceMotion ? 0.01 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+                    className="border-b border-line"
+                  >
                     <Link
-                      href="/favorites"
+                      href={link.href}
                       onClick={() => setOpen(false)}
-                      className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                      className="flex items-center justify-between py-4 font-display text-3xl font-bold tracking-tight text-ink xs:py-5 xs:text-4xl ml:text-5xl"
                     >
-                      <Heart className="size-4" aria-hidden />
-                      Favorit
+                      {link.label}
+                      <ArrowUpRight className="size-6 text-muted xs:size-7" aria-hidden />
+                    </Link>
+                  </motion.li>
+                ))}
+              </ul>
+
+              <div className="mt-auto flex flex-col gap-3 pt-10">
+                {user ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Link
+                        href="/favorites"
+                        onClick={() => setOpen(false)}
+                        className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                      >
+                        <Heart className="size-4" aria-hidden />
+                        Favorit
+                      </Link>
+                      <Link
+                        href="/profile"
+                        onClick={() => setOpen(false)}
+                        className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                      >
+                        <User className="size-4" aria-hidden />
+                        Profil
+                      </Link>
+                    </div>
+                    <Link
+                      href={account.href}
+                      onClick={() => setOpen(false)}
+                      className="flex h-14 items-center justify-center rounded-full bg-ink text-base font-semibold text-canvas"
+                    >
+                      {account.label}
+                    </Link>
+                    {(user.role === "STORE_OWNER" || user.role === "ADMIN") && (
+                      <Link
+                        href="/orders"
+                        onClick={() => setOpen(false)}
+                        className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                      >
+                        <ReceiptText className="size-4" aria-hidden />
+                        Pesanan saya (Penyewa)
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        logout.mutate();
+                      }}
+                      className="flex h-14 items-center justify-center rounded-full border border-line text-base font-semibold text-ink"
+                    >
+                      Keluar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/register"
+                      onClick={() => setOpen(false)}
+                      className="flex h-14 items-center justify-center rounded-full bg-signal text-base font-semibold text-ink"
+                    >
+                      Mulai sewa
                     </Link>
                     <Link
-                      href="/profile"
+                      href="/login"
                       onClick={() => setOpen(false)}
-                      className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
+                      className="flex h-14 items-center justify-center rounded-full border border-line text-base font-semibold text-ink"
                     >
-                      <User className="size-4" aria-hidden />
-                      Profil
+                      Masuk
                     </Link>
-                  </div>
-                  <Link
-                    href={account.href}
-                    onClick={() => setOpen(false)}
-                    className="flex h-14 items-center justify-center rounded-full bg-ink text-base font-semibold text-canvas"
-                  >
-                    {account.label}
-                  </Link>
-                  {(user.role === "STORE_OWNER" || user.role === "ADMIN") && (
-                    <Link
-                      href="/orders"
-                      onClick={() => setOpen(false)}
-                      className="flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold text-ink"
-                    >
-                      <ReceiptText className="size-4" aria-hidden />
-                      Pesanan saya (Penyewa)
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      logout.mutate();
-                    }}
-                    className="flex h-14 items-center justify-center rounded-full border border-line text-base font-semibold text-ink"
-                  >
-                    Keluar
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/register"
-                    onClick={() => setOpen(false)}
-                    className="flex h-14 items-center justify-center rounded-full bg-signal text-base font-semibold text-ink"
-                  >
-                    Mulai sewa
-                  </Link>
-                  <Link
-                    href="/login"
-                    onClick={() => setOpen(false)}
-                    className="flex h-14 items-center justify-center rounded-full border border-line text-base font-semibold text-ink"
-                  >
-                    Masuk
-                  </Link>
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </motion.div>
         )}

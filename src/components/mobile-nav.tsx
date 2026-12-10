@@ -47,7 +47,7 @@ export function MobileNav() {
       className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="flex items-center rounded-full border border-line bg-surface/85 p-1.5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl">
+      <ul className="flex items-center rounded-full border border-line bg-surface/90 p-1.5 backdrop-blur-xl">
         {items.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;

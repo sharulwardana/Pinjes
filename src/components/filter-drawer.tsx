@@ -97,7 +97,9 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
         className={cn(
           "fixed inset-x-0 bottom-0 z-70 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-4xl bg-surface px-4 pt-3 shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.4)] transition-transform duration-500 ease-out-expo xs:px-5",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
-          open ? "translate-y-0" : "translate-y-full",
+          open
+            ? "visible translate-y-0 opacity-100"
+            : "pointer-events-none invisible translate-y-full opacity-0 lg:pointer-events-auto lg:visible lg:opacity-100",
           "lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-4xl lg:border lg:border-line lg:p-6 lg:shadow-none lg:transition-none",
         )}
       >
